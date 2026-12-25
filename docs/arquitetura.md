@@ -53,7 +53,8 @@ Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antig
 1. `npx wrangler login`
 2. `npx wrangler d1 create bot-promocoes --binding DB --update-config`
 3. `npm run db:remoto`
-4. `npm run deploy`
+4. `npm run deploy`. Em conta nova, abra antes "Workers & Pages" no painel: isso
+   cria o subdomínio `workers.dev`, sem o qual o agendamento falha (erro 10063)
 5. `npm run logs`: conferir `outcome`, `cpuTime` e `falhas`. A primeira execução lê
    páginas cheias (pior caso); as seguintes mostram o custo normal.
 

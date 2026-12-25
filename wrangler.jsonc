@@ -9,6 +9,11 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "bot-promocoes", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "bot-promocoes",
+      "database_id": "dd725156-7449-4dc2-80da-afc7b2e180da",
+      "migrations_dir": "migrations"
+    }
   ]
 }
