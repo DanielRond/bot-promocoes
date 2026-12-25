@@ -29,7 +29,7 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
         if (confiavel(oferta)) precos.push({ termo: b.termo, canal: canal.nome, post: p.id, em: p.em, preco: oferta.preco });
         // Na primeira leitura os posts são antigos: não avisa.
         if (!inicial && oferta.preco <= b.maximo) {
-          achados.push({ ...b, canal: canal.nome, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta });
+          achados.push({ ...b, canal: canal.nome, id: p.id, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta });
         }
       }
     }

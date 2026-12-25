@@ -72,7 +72,7 @@ test("falha de canal: avisa uma vez após 3 h e quando volta", () => {
 
 const achado = {
   termo: "galaxy a36 -pro", maximo: 110000, preco: 99800, pix: false, cupom: null, link: null,
-  canal: "canal", post: "https://t.me/canal/1", ressalvas: [],
+  canal: "canal", id: 1, post: "https://t.me/canal/1", ressalvas: [],
 };
 
 test("monta o aviso só com o que existe", () => {
@@ -85,6 +85,15 @@ test("aviso completo tem cupom, ressalva e botões", () => {
   const m = montarAviso({ ...achado, pix: true, cupom: "X123", link: "https://meli.la/1", ressalvas: ["a", "b"] });
   assert.match(m.html, /no Pix\n[\s\S]*<code>X123<\/code>[\s\S]*Confira antes de comprar: a; b\./);
   assert.deepEqual(m.botoes?.[0]?.map((b) => b.text), ["Ver oferta", "Copiar cupom"]);
+});
+
+test("aviso diz quando é o menor preço registrado", () => {
+  const em = Date.parse("2026-11-10T15:00:00Z") / 1000;
+  const html = (menor: number, extra = {}) => montarAviso({ ...achado, ...extra }, { preco: menor, em }).html;
+  assert.match(html(104900), /Menor preço já registrado<\/b> \(antes: R\$ 1\.049,00, em 10\/11\/2026\)/);
+  assert.match(html(99800), /Igual ao menor preço já registrado, de 10\/11\/2026/);
+  assert.doesNotMatch(html(89900), /registrado/);
+  assert.doesNotMatch(html(104900, { ressalvas: ["preço muito baixo"] }), /registrado/);
 });
 
 test("escapa texto digitado ou vindo dos canais", () => {

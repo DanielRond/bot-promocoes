@@ -26,7 +26,7 @@ export function guardarPrecos(precos: Preco[], db: D1Database): D1PreparedStatem
 
 /** Dia no horário de Brasília. */
 const dia = (em: number) => new Date((em - 3 * 3600) * 1000).toISOString().slice(0, 10);
-const dataBr = (em: number) => dia(em).split("-").reverse().join("/");
+export const dataBr = (em: number) => dia(em).split("-").reverse().join("/");
 
 export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): string {
   const cabecalho = `<b>${escapar(busca.termo)}</b>\nSeu limite: ${formatarPreco(busca.maximo)}`;
@@ -53,6 +53,32 @@ export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): str
   ]
     .filter((l) => l !== false)
     .join("\n");
+}
+
+/** Com menos preços que isto, ser "o menor" não diz nada. */
+const MINIMO_PARA_COMPARAR = 5;
+
+export interface MenorAnterior {
+  preco: number;
+  em: number;
+}
+
+/** Menor preço registrado, sem contar o próprio post; null se há poucos dados. */
+export async function menorAnterior(termo: string, canal: string, post: number, db: D1Database): Promise<MenorAnterior | null> {
+  const r = await db
+    // No SQLite, `em` vem da mesma linha do min().
+    .prepare("SELECT count(*) AS total, min(preco) AS preco, em FROM precos WHERE termo = ?1 AND NOT (canal = ?2 AND post = ?3)")
+    .bind(termo, canal, post)
+    .first<MenorAnterior & { total: number }>();
+  return r && r.total >= MINIMO_PARA_COMPARAR ? { preco: r.preco, em: r.em } : null;
+}
+
+/** Frase para o aviso quando a oferta iguala ou bate o menor preço; senão, null. */
+export function compararComMenor(preco: number, menor: MenorAnterior | null): string | null {
+  if (!menor || preco > menor.preco) return null;
+  return preco < menor.preco
+    ? `<b>Menor preço já registrado</b> (antes: ${formatarPreco(menor.preco)}, em ${dataBr(menor.em)})`
+    : `Igual ao menor preço já registrado, de ${dataBr(menor.em)}`;
 }
 
 /** Resumo do produto pelo número da lista ou nome; null se não for acompanhado. */
