@@ -28,6 +28,7 @@ Exemplo: Galaxy A36 por no máximo R$ 1.100.
 - `/buscar iphone 15 -pro 3500` (ignora posts com "pro")
 - `/remover 1`
 - `/precos 1`
+- `/status`
 - `/canais`, `/adicionarcanal`, `/removercanal`
 
 ### Limitações

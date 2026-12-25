@@ -40,6 +40,7 @@ await api("setMyCommands", {
     { command: "canais", description: "Ver os canais que eu leio" },
     { command: "adicionarcanal", description: "Ler um canal novo" },
     { command: "removercanal", description: "Parar de ler um canal" },
+    { command: "status", description: "Ver se está tudo funcionando" },
     { command: "exemplo", description: "Ver como é um aviso" },
     { command: "ajuda", description: "Aprender a usar" },
   ],

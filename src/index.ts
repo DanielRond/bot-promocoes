@@ -6,6 +6,7 @@ import { guardarPosts, limparAntigos } from "./historico.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { lerOferta, type Busca } from "./oferta.ts";
 import { confiavel, guardarPrecos, type Preco } from "./precos.ts";
+import { registrarLeitura } from "./status.ts";
 import { enviar, type Mensagem } from "./telegram.ts";
 
 interface Env {
@@ -80,8 +81,9 @@ export default {
     const falhas = leituras.filter((l) => !l.ok).length;
     // Texto, e não objeto: o console local esconde objetos aninhados.
     console.log(JSON.stringify({ evento: "leitura", grupo, falhas, leituras }));
+    const agora = Math.floor(Date.now() / 1000);
+    await env.DB.batch([registrarLeitura(grupo, agora, env.DB), limparAntigos(env.DB, agora)]);
     await tratarFalhas(canais, leituras, env);
-    await limparAntigos(env.DB, Math.floor(Date.now() / 1000));
   },
 
   /** Webhook do Telegram. */

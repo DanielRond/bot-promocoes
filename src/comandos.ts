@@ -3,6 +3,7 @@ import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
 import { formatarPreco, lerPreco } from "./dinheiro.ts";
 import { buscarNoHistorico, resumir } from "./historico.ts";
 import { confiavel, consultarPrecos, guardarPrecos } from "./precos.ts";
+import { consultarStatus } from "./status.ts";
 import { escapar, type Mensagem } from "./telegram.ts";
 
 type Passo = "produto" | "preco" | "precos" | "remover" | "adicionarcanal" | "removercanal";
@@ -12,7 +13,7 @@ export type Comando =
   | { tipo: "precos" | "remover" | "adicionarcanal" | "removercanal"; alvo: string }
   | { tipo: "perguntar"; passo: Passo; termo?: string; erro?: string }
   | { tipo: "exemplo" }
-  | { tipo: "listar" | "canais" | "cancelar" | "ajuda" };
+  | { tipo: "listar" | "canais" | "status" | "cancelar" | "ajuda" };
 
 const MAX_BUSCAS = 20;
 
@@ -33,6 +34,7 @@ Use /buscar de novo, com o mesmo nome.
 /listar - produtos acompanhados
 /precos 1 - menor preço e preço típico (número ou nome)
 /remover 1 - para de acompanhar (número ou nome)
+/status - mostra se está tudo funcionando
 /exemplo - mostra como é um aviso
 
 <b>Canais</b>
@@ -82,8 +84,9 @@ export function interpretar(texto: string): Comando {
     }
     case "/listar":
     case "/canais":
+    case "/status":
     case "/cancelar":
-      return { tipo: comando.slice(1) as "listar" | "canais" | "cancelar" };
+      return { tipo: comando.slice(1) as "listar" | "canais" | "status" | "cancelar" };
     case "/exemplo":
       return { tipo: "exemplo" };
     default:
@@ -152,6 +155,8 @@ async function responder(
       return listar(db);
     case "canais":
       return listarCanais(db);
+    case "status":
+      return consultarStatus(db);
     case "precos":
       return (await consultarPrecos(c.alvo, db)) ?? `Não acompanho "${escapar(c.alvo)}". Veja a lista com /listar.`;
     case "adicionarcanal":

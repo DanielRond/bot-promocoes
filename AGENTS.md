@@ -18,6 +18,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `src/canais.ts` | Listar, adicionar e remover canais pelo bot |
 | `src/historico.ts` | Guarda posts por 7 dias e responde o `/buscar` com ofertas recentes |
 | `src/precos.ts` | Preços dos produtos acompanhados ao longo do tempo e o `/precos` |
+| `src/status.ts` | Última leitura de cada grupo e o `/status` |
 | `src/falhas.ts` | Avisa quando um canal para de abrir e quando volta |
 | `src/avisos.ts` | Monta e envia avisos, sem repetir |
 | `src/telegram.ts`, `src/dinheiro.ts` | Envio de mensagens e formato de preço |

@@ -24,8 +24,13 @@ export function guardarPrecos(precos: Preco[], db: D1Database): D1PreparedStatem
     .bind(JSON.stringify(linhas));
 }
 
+const BRASILIA_S = 3 * 3600;
+
+/** Meia-noite de Brasília do dia em questão. */
+export const inicioDoDia = (em: number) => Math.floor((em - BRASILIA_S) / 86400) * 86400 + BRASILIA_S;
+
 /** Dia no horário de Brasília. */
-const dia = (em: number) => new Date((em - 3 * 3600) * 1000).toISOString().slice(0, 10);
+const dia = (em: number) => new Date((em - BRASILIA_S) * 1000).toISOString().slice(0, 10);
 export const dataBr = (em: number) => dia(em).split("-").reverse().join("/");
 
 export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): string {

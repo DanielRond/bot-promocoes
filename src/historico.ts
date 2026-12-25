@@ -26,8 +26,8 @@ export function guardarPosts(canal: string, posts: Post[], db: D1Database): D1Pr
     .bind(canal, JSON.stringify(linhas));
 }
 
-export function limparAntigos(db: D1Database, agora: number) {
-  return db.prepare("DELETE FROM posts WHERE em < ?1").bind(agora - DIAS * 86400).run();
+export function limparAntigos(db: D1Database, agora: number): D1PreparedStatement {
+  return db.prepare("DELETE FROM posts WHERE em < ?1").bind(agora - DIAS * 86400);
 }
 
 /**

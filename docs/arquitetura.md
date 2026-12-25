@@ -64,6 +64,8 @@ Conferidos em 25/12/2026 na documentação de
 - `buscas`: termo, preço máximo em centavos
 - `canais`: nome, ID do último post lido e desde quando falha. O dono é avisado
   após 3 h de falha e quando o canal volta
+- `execucoes`: última leitura de cada grupo, para o `/status`. O histórico
+  completo fica nos logs do Cloudflare
 - `conversa`: pergunta em aberto
 - `precos`: preço, data e canal de cada oferta dos produtos acompanhados. Não
   expira. Começa com os 7 dias de `posts`; para ir mais longe, use
