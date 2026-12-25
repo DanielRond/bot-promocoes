@@ -4,6 +4,7 @@ import { naFaixa } from "./dinheiro.ts";
 import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
 import { doGrupo } from "./grupos.ts";
 import { guardarPosts, limparAntigos } from "./historico.ts";
+import { BOAS_VINDAS, lerDono, paginaDeInstalacao, reivindicar, segredoDoToken } from "./instalacao.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { lerOferta, type Busca } from "./oferta.ts";
 import { confiavel, guardarPrecos, type Preco } from "./precos.ts";
@@ -12,7 +13,8 @@ import { enviar, type Mensagem } from "./telegram.ts";
 
 interface Env {
   DB: D1Database;
-  // Secrets: ausentes até rodar scripts/configurar-telegram.mjs.
+  // Secrets. Na instalação pelo navegador só existe o token: o dono fica no banco
+  // e o segredo é calculado (ver src/instalacao.ts).
   TELEGRAM_TOKEN?: string;
   DONO_ID?: string;
   WEBHOOK_SEGREDO?: string;
@@ -71,7 +73,8 @@ async function tratarFalhas(canais: Canal[], leituras: { ok: boolean }[], env: E
 }
 
 export default {
-  async scheduled(evento, env) {
+  async scheduled(evento, ambiente) {
+    const env: Env = { ...ambiente, DONO_ID: ambiente.DONO_ID ?? (await lerDono(ambiente.DB)) };
     const [todos, buscas] = await Promise.all([
       env.DB.prepare("SELECT * FROM canais ORDER BY nome").all<Canal>(),
       env.DB.prepare("SELECT termo, minimo, maximo FROM buscas").all<Busca>(),
@@ -89,9 +92,14 @@ export default {
 
   /** Webhook do Telegram. */
   async fetch(req, env) {
-    const { TELEGRAM_TOKEN: token, DONO_ID: dono, WEBHOOK_SEGREDO: segredo } = env;
+    const token = env.TELEGRAM_TOKEN;
+    if (!env.DONO_ID) {
+      const pagina = await paginaDeInstalacao(req, token, env.DB);
+      if (pagina) return pagina;
+    }
+    if (!token) return new Response(null, { status: 404 });
+    const segredo = env.WEBHOOK_SEGREDO ?? (await segredoDoToken(token));
     if (
-      !token || !dono || !segredo ||
       req.method !== "POST" ||
       req.headers.get("x-telegram-bot-api-secret-token") !== segredo
     ) {
@@ -99,7 +107,13 @@ export default {
     }
 
     const { message: m } = await req.json<Atualizacao>();
-    if (m?.text && m.chat.type === "private" && String(m.from?.id) === dono) {
+    if (!m?.text || !m.from || m.chat.type !== "private") return new Response("ok");
+    if (!env.DONO_ID && (await reivindicar(m.text, m.from.id, env.DB))) {
+      await enviar(token, String(m.from.id), { html: BOAS_VINDAS });
+      return new Response("ok");
+    }
+    const dono = env.DONO_ID ?? (await lerDono(env.DB));
+    if (String(m.from.id) === dono) {
       let resposta: Mensagem;
       try {
         resposta = await executar(m.text, env.DB);

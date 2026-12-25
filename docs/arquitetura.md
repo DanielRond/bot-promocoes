@@ -67,6 +67,7 @@ Conferidos em 25/12/2026 na documentação de
   após 3 h de falha e quando o canal volta
 - `execucoes`: última leitura de cada grupo, para o `/status`. O histórico
   completo fica nos logs do Cloudflare
+- `config`: dono e código de ligação, só na instalação pelo navegador
 - `conversa`: pergunta em aberto
 - `precos`: preço, data e canal de cada oferta dos produtos acompanhados. Não
   expira. Começa com os 7 dias de `posts`; para ir mais longe, use
@@ -80,6 +81,22 @@ Conferidos em 25/12/2026 na documentação de
 Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antigos.
 
 ## Instalação
+
+Há dois caminhos. O dono e o segredo do webhook ficam em lugares diferentes:
+
+| | Navegador (botão do Cloudflare) | PC (`npm run instalar`) |
+|---|---|---|
+| Dono | Tabela `config` | Secret `DONO_ID` |
+| Segredo do webhook | HMAC do token | Secret `WEBHOOK_SEGREDO` |
+| Página em `/` | Ativa | 404 |
+
+**Pelo navegador:** o Cloudflare copia o repositório, pede o token, cria o banco e
+roda `npm run deploy`, que aplica as migrações. A página do Worker pede o token de
+novo, em vez de uma senha: quem o tem já controla o bot, então ninguém que só
+descubra o endereço consegue tomá-lo. Ela registra o webhook e devolve um link
+`/start <código>`, de uso único e válido por 1 h; quem o abre vira o dono.
+
+### Pelo PC
 
 `npm run instalar` faz tudo: token, login, banco, publicação, webhook, perfil e
 histórico inicial. Em conta nova, o agendamento só funciona depois de abrir
@@ -95,3 +112,4 @@ Para medir o gasto: `npm run logs` e conferir `outcome` e `cpuTime`.
 - [x] `t.me/s/` responde a partir do Cloudflare (25/12/2026)
 - [x] O processamento cabe em 10 ms. Com 7 canais: 23 ms na primeira leitura
       (páginas cheias, tolerado) e 4 a 5 ms nas seguintes
+- [ ] O botão do Cloudflare do começo ao fim, em uma conta real

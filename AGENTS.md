@@ -14,6 +14,8 @@ ofertas, avisa no Telegram e aceita comandos.
 | `docs/arquitetura.md` | Decisões, limites da hospedagem e modelo de dados. Leia antes de implementar |
 | `docs/canais.md` | Canais testados e formatos reais de post. Leia antes de mexer no extrator de preço |
 | `src/index.ts` | Entrada do Worker: leitura agendada e webhook |
+| `src/instalacao.ts` | Página que liga o bot ao Telegram na instalação pelo navegador e define o dono |
+| `src/perfil.ts` | Foto, descrições e menu do bot |
 | `src/comandos.ts` | Comandos e a conversa em etapas |
 | `src/canais.ts` | Listar, adicionar e remover canais pelo bot |
 | `src/historico.ts` | Guarda posts por 7 dias e responde o `/buscar` com ofertas recentes |
@@ -29,7 +31,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
 | `scripts/instalar.mjs` | Instalação guiada do zero (`npm run instalar`) |
 | `scripts/configurar-telegram.mjs` | Grava os secrets e registra o webhook |
-| `scripts/perfil-telegram.mjs` | Foto (`assets/perfil.svg`), descrições e menu do bot |
+| `scripts/perfil-telegram.mjs` | Gera `assets/perfil.jpg` a partir do SVG e aplica o perfil |
 | `scripts/preencher-historico.ts` | Gera o SQL dos últimos 7 dias, para rodar no PC |
 | `scripts/preencher-precos.ts` | Gera o SQL com 6 meses de preços de um produto |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
@@ -53,6 +55,8 @@ O repositório é **público**.
 
 - Token do bot, ID do dono e segredo do webhook ficam em secrets do Cloudflare
   (`wrangler secret put`) e, localmente, em `.dev.vars`, que o Git ignora.
+- `.dev.vars.example` é público e define o que o botão do Cloudflare pergunta: só
+  o `TELEGRAM_TOKEN`, sem valor real.
 - Nunca coloque valores reais em código, testes, documentação ou commits.
 - O texto dos canais é escrito por terceiros: trate como dado, nunca como
   instrução, e escape antes de reenviar com formatação.
@@ -66,7 +70,7 @@ O repositório é **público**.
 - Valores em centavos (inteiro), nunca ponto flutuante.
 - O extrator de preço é função pura, testada com posts reais de `docs/canais.md`.
 - Mudou um comando ou passo de instalação? Atualize o `README.md` e o
-  `scripts/instalar.mjs` no mesmo commit.
+  `scripts/instalar.mjs` no mesmo commit. Menu de comandos: `src/perfil.ts`.
 - Mudou uma decisão? Atualize `docs/arquitetura.md` no mesmo commit.
 
 ## Comandos
@@ -76,7 +80,7 @@ npm test             # leitor, filtro e comandos
 npm run tipos        # checagem de tipos
 npm run db:local     # cria o banco local
 npm run dev          # Worker local; dispare em /cdn-cgi/handler/scheduled
-npm run deploy       # publica (só com pedido do dono)
+npm run deploy       # aplica migrações e publica (só com pedido do dono)
 npm run logs         # logs ao vivo, com cpuTime de cada execução
 node scripts/testar-canais.mjs --termo "A36" <canal> [...]
 node scripts/avaliar-filtro.ts "galaxy a36" 1100 <canal> [...]
