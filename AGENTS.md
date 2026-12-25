@@ -22,6 +22,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `src/oferta.ts` | Filtro: produto, preço, cupom e ressalvas (funções puras) |
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
 | `scripts/configurar-telegram.mjs` | Grava os secrets e registra o webhook |
+| `scripts/perfil-telegram.mjs` | Foto (`assets/perfil.svg`), descrições e menu do bot |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
 | `scripts/avaliar-filtro.ts` | Mostra se o filtro lê os posts de um canal |
 | `.claude/skills/buscar-canais/` | Como achar e avaliar canais, com aprendizados que se acumulam |
@@ -51,6 +52,7 @@ O repositório é **público**.
 - Documentação, mensagens do bot e commits em português; commits curtos, no
   presente ("Adiciona filtro de preço").
 - TypeScript no bot. Dependência nova só quando poupar trabalho de verdade.
+- Mensagens do bot sem emojis: a hierarquia vem de negrito, linhas curtas e botões.
 - Valores em centavos (inteiro), nunca ponto flutuante.
 - O extrator de preço é função pura, testada com posts reais de `docs/canais.md`.
 - Mudou uma decisão? Atualize `docs/arquitetura.md` no mesmo commit.

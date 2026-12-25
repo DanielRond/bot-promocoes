@@ -1,26 +1,60 @@
 import { formatarPreco } from "./dinheiro.ts";
 import type { Oferta } from "./oferta.ts";
-import { enviar } from "./telegram.ts";
+import { enviar, escapar, type Botao, type Mensagem } from "./telegram.ts";
 
 export interface Achado extends Oferta {
   termo: string;
+  /** Preço máximo da busca, em centavos. */
+  maximo: number;
+  canal: string;
   /** Endereço do post no canal. */
   post: string;
 }
 
 const REPETIR_APOS_S = 24 * 3600;
 
-export function montarAviso(a: Achado): string {
-  return [
-    `🔔 ${a.termo}: ${formatarPreco(a.preco)}${a.pix ? " no Pix" : ""}`,
-    a.cupom && `🎟️ Cupom: ${a.cupom}`,
-    a.ressalvas.length > 0 && `⚠️ Confira: ${a.ressalvas.join("; ")}`,
-    a.link && `🛒 ${a.link}`,
-    `💬 Post: ${a.post}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+/** "galaxy a36 -pro" vira "Galaxy A36". */
+export const nomeDoProduto = (termo: string) =>
+  termo
+    .split(/\s+/)
+    .filter((p) => !p.startsWith("-"))
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(" ");
+
+export function montarAviso(a: Achado): Mensagem {
+  const folga = a.maximo - a.preco;
+  const linhas = [
+    `<b>${escapar(nomeDoProduto(a.termo))}</b>`,
+    `<b>${formatarPreco(a.preco)}</b>${a.pix ? " no Pix" : ""}`,
+    folga > 0 ? `${formatarPreco(folga)} abaixo do seu limite` : "No seu limite",
+    "",
+    a.cupom && `Cupom: <code>${escapar(a.cupom)}</code>`,
+    `Canal: @${a.canal}`,
+    a.ressalvas.length > 0 && `\n<i>Confira antes de comprar: ${escapar(a.ressalvas.join("; "))}.</i>`,
+  ];
+
+  const principais: Botao[] = [];
+  if (a.link && URL.canParse(a.link)) principais.push({ text: "Ver oferta", url: a.link, style: "success" });
+  if (a.cupom) principais.push({ text: "Copiar cupom", copy_text: { text: a.cupom }, style: "primary" });
+
+  return {
+    html: linhas.filter((l) => typeof l === "string").join("\n"),
+    botoes: [principais, [{ text: "Abrir post no canal", url: a.post }]].filter((l) => l.length),
+    previa: a.post,
+  };
 }
+
+export const AVISO_EXEMPLO = montarAviso({
+  termo: "galaxy a36",
+  maximo: 110000,
+  preco: 99900,
+  pix: true,
+  cupom: "EXEMPLO10",
+  link: "https://t.me/pelandobr/106519",
+  canal: "pelandobr",
+  post: "https://t.me/pelandobr/106519",
+  ressalvas: [],
+});
 
 /** Avisa o dono, a não ser que o mesmo produto e preço já tenham sido avisados em 24 h. */
 export async function avisar(a: Achado, db: D1Database, token: string, dono: string): Promise<boolean> {

@@ -2,7 +2,7 @@ import { avisar, type Achado } from "./avisos.ts";
 import { executar } from "./comandos.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { acharOferta, type Busca } from "./oferta.ts";
-import { enviar } from "./telegram.ts";
+import { enviar, type Mensagem } from "./telegram.ts";
 
 interface Env {
   DB: D1Database;
@@ -22,7 +22,7 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
       : posts.flatMap((p) =>
           buscas.flatMap((b) => {
             const oferta = acharOferta(p.texto, b);
-            return oferta ? [{ termo: b.termo, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta }] : [];
+            return oferta ? [{ ...b, canal: canal.nome, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta }] : [];
           }),
         );
 
@@ -74,12 +74,12 @@ export default {
 
     const { message: m } = await req.json<Atualizacao>();
     if (m?.text && m.chat.type === "private" && String(m.from?.id) === dono) {
-      let resposta: string;
+      let resposta: Mensagem;
       try {
         resposta = await executar(m.text, env.DB);
       } catch (e) {
         console.error(e);
-        resposta = "Deu erro aqui. Tente de novo daqui a pouco.";
+        resposta = { html: "Algo deu errado. Tente de novo daqui a pouco." };
       }
       await enviar(token, dono, resposta);
     }
