@@ -11,7 +11,7 @@ const agora = 100 * DIA;
 test("mostra até 3 ofertas no limite, sem repetir preço", () => {
   const r = resumir([o(99800, 1), o(99800, 2), o(130000, 2), o(106900, 3), o(107400, 4), o(109400, 5)], { maximo: 110000 }, agora);
   assert.deepEqual(r.match(/R\$ [\d.,]+/g), ["R$ 998,00", "R$ 1.069,00", "R$ 1.074,00"]);
-  assert.match(r, /Últimas ofertas[\s\S]*há 1 dia - <a href="https:\/\/t\.me\/canal\/99800">/);
+  assert.match(r, /Últimas ofertas[\s\S]*há 1 dia - canal - <a href="https:\/\/t\.me\/canal\/99800">/);
 });
 
 test("sem oferta no limite, mostra a mais barata", () => {
@@ -47,4 +47,10 @@ test("faixa: ignora o que está abaixo do mínimo", () => {
   assert.match(r, /998,00/);
   assert.doesNotMatch(r, /500,00/);
   assert.match(resumir([o(50000, 1)], faixa, agora), /^Não vi esse produto a partir desse preço/);
+});
+
+test("cada oferta tem um link visível para o post", () => {
+  const r = resumir([o(1500, 1)], { maximo: 100 }, agora);
+  assert.match(r, /O mais barato que vi:\n.*<a href="https:\/\/t\.me\/\w+\/\d+">Ver post<\/a>/);
+  assert.doesNotMatch(r, /@/);
 });

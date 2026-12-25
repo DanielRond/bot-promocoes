@@ -2,7 +2,7 @@ import { formatarPreco, naFaixa, type Faixa } from "./dinheiro.ts";
 import { lerOferta, normalizar, type Busca, type Oferta } from "./oferta.ts";
 import type { Post } from "./pagina.ts";
 import { confiavel } from "./precos.ts";
-import { escapar } from "./telegram.ts";
+import { linkDoPost } from "./telegram.ts";
 
 export const DIAS = 7;
 const MAX_TEXTO = 1000;
@@ -82,7 +82,7 @@ export function resumir(ofertas: Encontrada[], faixa: Faixa, agora: number): str
   if (!confiaveis.length) return `Não vi esse produto${faixa.minimo ? " a partir desse preço" : ""} nos canais nos últimos ${DIAS} dias.`;
 
   const linha = (o: Encontrada) =>
-    `<b>${formatarPreco(o.preco)}</b> - ${haQuanto(agora - o.em)} - <a href="https://t.me/${o.canal}/${o.id}">@${escapar(o.canal)}</a>`;
+    `<b>${formatarPreco(o.preco)}</b> - ${haQuanto(agora - o.em)} - ${linkDoPost(o.canal, o.id)}`;
 
   // Vários canais postam a mesma oferta: um preço só aparece uma vez.
   const vistos = new Set<number>();

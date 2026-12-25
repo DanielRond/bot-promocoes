@@ -1,7 +1,7 @@
 import { descreverFaixa, formatarPreco, naFaixa } from "./dinheiro.ts";
 import { haQuanto } from "./historico.ts";
 import type { Busca, Oferta } from "./oferta.ts";
-import { escapar } from "./telegram.ts";
+import { escapar, linkDoPost } from "./telegram.ts";
 
 export interface Preco {
   termo: string;
@@ -50,7 +50,7 @@ export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): str
   return [
     cabecalho,
     "",
-    `Menor preço: <b>${formatarPreco(menor.preco)}</b>, em ${dataBr(menor.em)} - <a href="https://t.me/${menor.canal}/${menor.post}">@${escapar(menor.canal)}</a>`,
+    `Menor preço: <b>${formatarPreco(menor.preco)}</b>, em ${dataBr(menor.em)} - ${linkDoPost(menor.canal, menor.post)}`,
     unicos.length >= 5 && `Preço típico: <b>${formatarPreco(mediana.preco)}</b>`,
     noLimite.length
       ? `No seu preço: ${noLimite.length} de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}, a última ${haQuanto(agora - ultima)}`

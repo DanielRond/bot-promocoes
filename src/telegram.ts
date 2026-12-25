@@ -16,6 +16,10 @@ export interface Mensagem {
 
 export const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** Canal sem @ (que o Telegram transformaria em link para o canal) e link claro para o post. */
+export const linkDoPost = (canal: string, post: number) =>
+  `${escapar(canal)} - <a href="https://t.me/${canal}/${post}">Ver post</a>`;
+
 const semHtml = (s: string) =>
   s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
