@@ -23,7 +23,8 @@ ofertas, avisa no Telegram e aceita comandos.
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
 | `scripts/configurar-telegram.mjs` | Grava os secrets e registra o webhook |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
-| `.claude/skills/testar-canais/` | Passo a passo para avaliar um canal novo |
+| `scripts/avaliar-filtro.ts` | Mostra se o filtro lê os posts de um canal |
+| `.claude/skills/buscar-canais/` | Como achar e avaliar canais, com aprendizados que se acumulam |
 
 ## Restrições que não mudam sem o dono pedir
 
@@ -64,6 +65,7 @@ npm run dev          # Worker local; dispare em /cdn-cgi/handler/scheduled
 npm run deploy       # publica (só com pedido do dono)
 npm run logs         # logs ao vivo, com cpuTime de cada execução
 node scripts/testar-canais.mjs --termo "A36" <canal> [...]
+node scripts/avaliar-filtro.ts "galaxy a36" 1100 <canal> [...]
 ```
 
 Antes de cada commit, rode `npm test` e `npm run tipos`.
