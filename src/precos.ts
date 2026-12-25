@@ -1,4 +1,4 @@
-import { formatarPreco } from "./dinheiro.ts";
+import { descreverFaixa, formatarPreco, naFaixa } from "./dinheiro.ts";
 import { haQuanto } from "./historico.ts";
 import type { Busca, Oferta } from "./oferta.ts";
 import { escapar } from "./telegram.ts";
@@ -34,14 +34,16 @@ const dia = (em: number) => new Date((em - BRASILIA_S) * 1000).toISOString().sli
 export const dataBr = (em: number) => dia(em).split("-").reverse().join("/");
 
 export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): string {
-  const cabecalho = `<b>${escapar(busca.termo)}</b>\nSeu limite: ${formatarPreco(busca.maximo)}`;
+  const cabecalho = `<b>${escapar(busca.termo)}</b>\nSeu preço: ${descreverFaixa(busca)}`;
+  // Abaixo do mínimo é o que a pessoa não quer ver: não conta nem como menor preço.
+  precos = precos.filter((p) => p.preco >= (busca.minimo ?? 0));
   if (!precos.length) return `${cabecalho}\n\nAinda não tenho preços desse produto. Eles vão se acumular conforme os canais postarem.`;
 
   // Vários canais postam a mesma oferta: cada preço conta uma vez por dia.
   const unicos = [...new Map(precos.map((p) => [`${dia(p.em)} ${p.preco}`, p])).values()].sort((a, b) => a.preco - b.preco);
   const menor = unicos[0]!;
   const mediana = unicos[Math.floor((unicos.length - 1) / 2)]!;
-  const noLimite = unicos.filter((p) => p.preco <= busca.maximo);
+  const noLimite = unicos.filter((p) => naFaixa(p.preco, busca));
   const ultima = Math.max(...noLimite.map((p) => p.em));
   const desde = Math.min(...precos.map((p) => p.em));
 
@@ -51,8 +53,8 @@ export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): str
     `Menor preço: <b>${formatarPreco(menor.preco)}</b>, em ${dataBr(menor.em)} - <a href="https://t.me/${menor.canal}/${menor.post}">@${escapar(menor.canal)}</a>`,
     unicos.length >= 5 && `Preço típico: <b>${formatarPreco(mediana.preco)}</b>`,
     noLimite.length
-      ? `No seu limite: ${noLimite.length} de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}, a última ${haQuanto(agora - ultima)}`
-      : `No seu limite: nenhuma de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}`,
+      ? `No seu preço: ${noLimite.length} de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}, a última ${haQuanto(agora - ultima)}`
+      : `No seu preço: nenhuma de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}`,
     "",
     `<i>Preços anunciados nos canais desde ${dataBr(desde)}.</i>`,
   ]
@@ -69,11 +71,11 @@ export interface MenorAnterior {
 }
 
 /** Menor preço registrado, sem contar o próprio post; null se há poucos dados. */
-export async function menorAnterior(termo: string, canal: string, post: number, db: D1Database): Promise<MenorAnterior | null> {
+export async function menorAnterior(busca: Pick<Busca, "termo" | "minimo">, canal: string, post: number, db: D1Database): Promise<MenorAnterior | null> {
   const r = await db
     // No SQLite, `em` vem da mesma linha do min().
-    .prepare("SELECT count(*) AS total, min(preco) AS preco, em FROM precos WHERE termo = ?1 AND NOT (canal = ?2 AND post = ?3)")
-    .bind(termo, canal, post)
+    .prepare("SELECT count(*) AS total, min(preco) AS preco, em FROM precos WHERE termo = ?1 AND NOT (canal = ?2 AND post = ?3) AND preco >= ?4")
+    .bind(busca.termo, canal, post, busca.minimo ?? 0)
     .first<MenorAnterior & { total: number }>();
   return r && r.total >= MINIMO_PARA_COMPARAR ? { preco: r.preco, em: r.em } : null;
 }
@@ -89,7 +91,7 @@ export function compararComMenor(preco: number, menor: MenorAnterior | null): st
 /** Resumo do produto pelo número da lista ou nome; null se não for acompanhado. */
 export async function consultarPrecos(alvo: string, db: D1Database): Promise<string | null> {
   const busca = await db
-    .prepare("SELECT termo, maximo FROM buscas WHERE termo = ?1 OR CAST(id AS TEXT) = ?1")
+    .prepare("SELECT termo, minimo, maximo FROM buscas WHERE termo = ?1 OR CAST(id AS TEXT) = ?1")
     .bind(alvo.toLowerCase())
     .first<Busca>();
   if (!busca) return null;

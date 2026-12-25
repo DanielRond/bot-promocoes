@@ -20,10 +20,22 @@ test("lê e formata preços", () => {
 });
 
 test("interpreta /buscar", () => {
-  const esperado = { tipo: "buscar", termo: "galaxy a36", maximo: 110000 };
+  const esperado = { tipo: "buscar", termo: "galaxy a36", minimo: 0, maximo: 110000 };
   assert.deepEqual(interpretar("/buscar Galaxy  A36 1100"), esperado);
   assert.deepEqual(interpretar("/buscar@meubot galaxy a36 R$ 1.100"), esperado);
-  assert.deepEqual(interpretar("/buscar iphone 15 -pro 3500"), { tipo: "buscar", termo: "iphone 15 -pro", maximo: 350000 });
+  assert.deepEqual(interpretar("/buscar iphone 15 -pro 3500"), { tipo: "buscar", termo: "iphone 15 -pro", minimo: 0, maximo: 350000 });
+});
+
+test("entende faixa de preço", () => {
+  const faixa = { tipo: "buscar", termo: "galaxy a36", minimo: 90000, maximo: 110000 };
+  for (const f of ["900-1100", "900 a 1100", "de 900 a 1100", "entre 900 e 1100", "R$ 900 até R$ 1.100", "1100 a 900"]) {
+    assert.deepEqual(interpretar(`/buscar galaxy a36 ${f}`), faixa, f);
+    assert.deepEqual(continuar("preco", "galaxy a36", f), faixa, f);
+  }
+  assert.deepEqual(interpretar("/buscar galaxy a36 até 1100"), { ...faixa, minimo: 0 });
+  // Números do nome não viram preço mínimo.
+  assert.deepEqual(interpretar("/buscar iphone 15 3500"), { tipo: "buscar", termo: "iphone 15", minimo: 0, maximo: 350000 });
+  assert.equal(interpretar("/buscar 900-1100").tipo, "perguntar");
 });
 
 test("pergunta o que faltou", () => {
@@ -42,7 +54,7 @@ test("pergunta o que faltou", () => {
 test("conversa: produto, depois preço", () => {
   // Número no fim do nome é parte do produto, não preço.
   assert.deepEqual(continuar("produto", null, "iPhone 15"), { tipo: "perguntar", passo: "preco", termo: "iphone 15" });
-  assert.deepEqual(continuar("preco", "iphone 15", "R$ 3.500"), { tipo: "buscar", termo: "iphone 15", maximo: 350000 });
+  assert.deepEqual(continuar("preco", "iphone 15", "R$ 3.500"), { tipo: "buscar", termo: "iphone 15", minimo: 0, maximo: 350000 });
   const erro = continuar("preco", "iphone 15", "barato");
   assert.ok(erro.tipo === "perguntar" && erro.passo === "preco" && erro.termo === "iphone 15" && erro.erro);
   assert.deepEqual(continuar("removercanal", null, " @Canal "), { tipo: "removercanal", alvo: "@Canal" });

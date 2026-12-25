@@ -102,3 +102,11 @@ test("comparar o mesmo post com várias buscas não mistura resultados", () => {
   assert.equal(acharOferta("Galaxy S24\nR$ 2.000", s24)?.preco, 200000);
   assert.equal(acharOferta(texto, A36)?.preco, 99900);
 });
+
+test("preço mínimo", () => {
+  const faixa = { ...A36, minimo: 90000 };
+  assert.equal(acharOferta("Galaxy A36\nR$ 899,99", faixa), null);
+  assert.equal(acharOferta("Galaxy A36\nR$ 900", faixa)?.preco, 90000);
+  // Um mínimo baixo mostra que preço baixo é esperado: sem ressalva.
+  assert.deepEqual(acharOferta("Whey\nR$ 30", { termo: "whey", minimo: 2000, maximo: 10000 })?.ressalvas, []);
+});

@@ -55,6 +55,7 @@ Toque em `/buscar` e responda às perguntas, ou mande tudo de uma vez.
 | Comando | O que faz |
 |---|---|
 | `/buscar galaxy a36 1100` | Acompanha um produto até um preço; repetir muda o preço |
+| `/buscar galaxy a36 900 a 1100` | O mesmo, com preço mínimo e máximo |
 | `/buscar iphone 15 -pro 3500` | O mesmo, ignorando posts com "pro" no título |
 | `/listar` | Mostra os produtos acompanhados |
 | `/precos 1` | Menor preço e preço típico de um produto |
@@ -104,3 +105,7 @@ O segundo apaga os seus produtos e o histórico. Depois, apague o bot no
 - **Como funciona por dentro:** [arquitetura](docs/arquitetura.md) e
   [canais testados](docs/canais.md).
 - **Com um agente de IA:** ele deve começar pelo [AGENTS.md](AGENTS.md).
+
+## Licença
+
+[MIT](LICENSE): pode usar, mudar e distribuir, mantendo o crédito.

@@ -9,20 +9,20 @@ const o = (preco: number, dias: number, extra: Partial<Encontrada> = {}): Encont
 const agora = 100 * DIA;
 
 test("mostra até 3 ofertas no limite, sem repetir preço", () => {
-  const r = resumir([o(99800, 1), o(99800, 2), o(130000, 2), o(106900, 3), o(107400, 4), o(109400, 5)], 110000, agora);
+  const r = resumir([o(99800, 1), o(99800, 2), o(130000, 2), o(106900, 3), o(107400, 4), o(109400, 5)], { maximo: 110000 }, agora);
   assert.deepEqual(r.match(/R\$ [\d.,]+/g), ["R$ 998,00", "R$ 1.069,00", "R$ 1.074,00"]);
   assert.match(r, /Últimas ofertas[\s\S]*há 1 dia - <a href="https:\/\/t\.me\/canal\/99800">/);
 });
 
 test("sem oferta no limite, mostra a mais barata", () => {
-  const r = resumir([o(127900, 1), o(123100, 2)], 110000, agora);
-  assert.match(r, /Nada dentro do seu limite[\s\S]*R\$ 1\.231,00/);
+  const r = resumir([o(127900, 1), o(123100, 2)], { maximo: 110000 }, agora);
+  assert.match(r, /Nada no seu preço[\s\S]*R\$ 1\.231,00/);
   assert.doesNotMatch(r, /1\.279/);
 });
 
 test("ignora preço suspeito e avisa quando não há nada", () => {
-  assert.match(resumir([o(100, 1, { ressalvas: ["preço muito baixo"] })], 110000, agora), /^Não vi/);
-  assert.match(resumir([], 110000, agora), /^Não vi/);
+  assert.match(resumir([o(100, 1, { ressalvas: ["preço muito baixo"] })], { maximo: 110000 }, agora), /^Não vi/);
+  assert.match(resumir([], { maximo: 110000 }, agora), /^Não vi/);
 });
 
 test("condições do banco aceitam acento, marca e espaço em GB", () => {
@@ -39,4 +39,12 @@ test("tempo e detecção de preço", () => {
   assert.equal(haQuanto(DIA), "há 1 dia");
   assert.ok(temPreco("R$ 10") && temPreco("por 1.074 no pix"));
   assert.ok(!temPreco("Feliz Natal"));
+});
+
+test("faixa: ignora o que está abaixo do mínimo", () => {
+  const faixa = { minimo: 90000, maximo: 110000 };
+  const r = resumir([o(50000, 1), o(99800, 2)], faixa, agora);
+  assert.match(r, /998,00/);
+  assert.doesNotMatch(r, /500,00/);
+  assert.match(resumir([o(50000, 1)], faixa, agora), /^Não vi esse produto a partir desse preço/);
 });

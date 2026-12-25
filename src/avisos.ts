@@ -5,7 +5,8 @@ import { enviar, escapar, type Botao, type Mensagem } from "./telegram.ts";
 
 export interface Achado extends Oferta {
   termo: string;
-  /** Preço máximo da busca, em centavos. */
+  /** Faixa da busca, em centavos. */
+  minimo?: number;
   maximo: number;
   canal: string;
   /** ID do post no canal. */
@@ -75,7 +76,7 @@ export async function avisar(a: Achado, db: D1Database, token: string, dono: str
   if (!novo) return false;
 
   // Complemento do aviso: se a consulta falhar, o aviso sai sem ele.
-  const menor = await menorAnterior(a.termo, a.canal, a.id, db).catch((e) => {
+  const menor = await menorAnterior(a, a.canal, a.id, db).catch((e) => {
     console.error("Falha ao comparar preços:", e);
     return null;
   });

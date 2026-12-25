@@ -1,11 +1,11 @@
 // Extrai a oferta de um produto do texto de um post. Funções puras, testadas
 // com posts reais. Formatos conhecidos em docs/canais.md.
 
-export interface Busca {
+import { naFaixa, type Faixa } from "./dinheiro.ts";
+
+export interface Busca extends Faixa {
   /** Palavras que o título precisa ter. Com "-" na frente, que não pode ter. */
   termo: string;
-  /** Preço máximo em centavos. */
-  maximo: number;
 }
 
 export interface Oferta {
@@ -120,13 +120,13 @@ function acharCupom(texto: string): string | null {
   return texto.match(/(?:[Cc]upom\s*:?|CUPOM\s*:)\s*([A-Z0-9]{4,})\b/)?.[1] ?? null;
 }
 
-/** Oferta do produto até o preço máximo, ou null se o post não atende à busca. */
+/** Oferta do produto na faixa de preço, ou null se o post não atende à busca. */
 export function acharOferta(texto: string, busca: Busca): Oferta | null {
   const oferta = lerOferta(texto, busca);
-  return oferta && oferta.preco <= busca.maximo ? oferta : null;
+  return oferta && naFaixa(oferta.preco, busca) ? oferta : null;
 }
 
-/** Oferta do produto a qualquer preço. O máximo só serve para julgar se o preço é suspeito. */
+/** Oferta do produto a qualquer preço. A faixa só serve para julgar se o preço é suspeito. */
 export function lerOferta(texto: string, busca: Busca): Oferta | null {
   const { termo, palavras, proibidas } = prepararTermo(busca.termo);
   const post = prepararPost(texto);
@@ -156,7 +156,8 @@ export function lerOferta(texto: string, busca: Busca): Oferta | null {
     const menor = precos.reduce((a, b) => (b.valor < a.valor ? b : a));
 
     const descricao = normalizar(linhas.slice(i, fim).join("\n") || linhas[i]!);
-    const suspeito = menor.valor < busca.maximo * FRACAO_SUSPEITA;
+    // Quem pôs um mínimo já disse a partir de que preço confia.
+    const suspeito = menor.valor < Math.min(busca.maximo * FRACAO_SUSPEITA, busca.minimo || Infinity);
     // Os descartes não valem para quem busca justamente um usado ou um acessório.
     if (!NAO_NOVO.test(termo) && NAO_NOVO.test(descricao)) return null;
     if (!ACESSORIO.test(termo)) {

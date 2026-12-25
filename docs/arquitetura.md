@@ -61,7 +61,8 @@ Conferidos em 25/12/2026 na documentação de
 
 ## Dados
 
-- `buscas`: termo, preço máximo em centavos
+- `buscas`: termo, preço mínimo (0 = sem) e máximo em centavos. O que está abaixo
+  do mínimo não gera aviso nem conta como menor preço
 - `canais`: nome, ID do último post lido e desde quando falha. O dono é avisado
   após 3 h de falha e quando o canal volta
 - `execucoes`: última leitura de cada grupo, para o `/status`. O histórico

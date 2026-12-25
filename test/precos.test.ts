@@ -31,3 +31,10 @@ test("interpreta /precos", () => {
   assert.deepEqual(interpretar("/precos 1"), { tipo: "precos", alvo: "1" });
   assert.deepEqual(interpretar("/precos"), { tipo: "perguntar", passo: "precos" });
 });
+
+test("abaixo do mínimo não conta como menor preço", () => {
+  const r = resumirPrecos({ ...busca, minimo: 90000 }, [p(50000, 3), p(99800, 3), p(123100, 1)], agora);
+  assert.match(r, /Seu preço: de R\$ 900,00 a R\$ 1\.100,00/);
+  assert.match(r, /Menor preço: <b>R\$ 998,00/);
+  assert.match(r, /1 de 2 ofertas/);
+});

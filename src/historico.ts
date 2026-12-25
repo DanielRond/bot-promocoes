@@ -1,4 +1,4 @@
-import { formatarPreco } from "./dinheiro.ts";
+import { formatarPreco, naFaixa, type Faixa } from "./dinheiro.ts";
 import { lerOferta, normalizar, type Busca, type Oferta } from "./oferta.ts";
 import type { Post } from "./pagina.ts";
 import { confiavel } from "./precos.ts";
@@ -76,20 +76,20 @@ export function haQuanto(segundos: number): string {
   return plural(Math.floor(segundos / 86400), "dia", "dias");
 }
 
-/** Últimas 3 ofertas no limite ou, se não houver, a mais barata do período. */
-export function resumir(ofertas: Encontrada[], maximo: number, agora: number): string {
-  const confiaveis = ofertas.filter(confiavel);
-  if (!confiaveis.length) return `Não vi esse produto nos canais nos últimos ${DIAS} dias.`;
+/** Últimas 3 ofertas na faixa ou, se não houver, a mais barata do período. */
+export function resumir(ofertas: Encontrada[], faixa: Faixa, agora: number): string {
+  const confiaveis = ofertas.filter((o) => confiavel(o) && o.preco >= (faixa.minimo ?? 0));
+  if (!confiaveis.length) return `Não vi esse produto${faixa.minimo ? " a partir desse preço" : ""} nos canais nos últimos ${DIAS} dias.`;
 
   const linha = (o: Encontrada) =>
     `<b>${formatarPreco(o.preco)}</b> - ${haQuanto(agora - o.em)} - <a href="https://t.me/${o.canal}/${o.id}">@${escapar(o.canal)}</a>`;
 
   // Vários canais postam a mesma oferta: um preço só aparece uma vez.
   const vistos = new Set<number>();
-  const noLimite = confiaveis.filter((o) => o.preco <= maximo && !vistos.has(o.preco) && vistos.add(o.preco)).slice(0, 3);
+  const noLimite = confiaveis.filter((o) => naFaixa(o.preco, faixa) && !vistos.has(o.preco) && vistos.add(o.preco)).slice(0, 3);
   if (noLimite.length) {
-    return `<b>${noLimite.length > 1 ? "Últimas ofertas" : "Última oferta"} dentro do seu limite</b>\n${noLimite.map(linha).join("\n")}\n\n<i>${noLimite.length > 1 ? "Podem" : "Pode"} já ter acabado.</i>`;
+    return `<b>${noLimite.length > 1 ? "Últimas ofertas" : "Última oferta"} no seu preço</b>\n${noLimite.map(linha).join("\n")}\n\n<i>${noLimite.length > 1 ? "Podem" : "Pode"} já ter acabado.</i>`;
   }
   const menor = confiaveis.reduce((a, b) => (b.preco < a.preco ? b : a));
-  return `Nada dentro do seu limite nos últimos ${DIAS} dias. O mais barato que vi:\n${linha(menor)}`;
+  return `Nada no seu preço nos últimos ${DIAS} dias. O mais barato que vi:\n${linha(menor)}`;
 }

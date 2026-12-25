@@ -1,5 +1,6 @@
 import { avisar, type Achado } from "./avisos.ts";
 import { executar } from "./comandos.ts";
+import { naFaixa } from "./dinheiro.ts";
 import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
 import { doGrupo } from "./grupos.ts";
 import { guardarPosts, limparAntigos } from "./historico.ts";
@@ -29,7 +30,7 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
         if (!oferta) continue;
         if (confiavel(oferta)) precos.push({ termo: b.termo, canal: canal.nome, post: p.id, em: p.em, preco: oferta.preco });
         // Na primeira leitura os posts são antigos: não avisa.
-        if (!inicial && oferta.preco <= b.maximo) {
+        if (!inicial && naFaixa(oferta.preco, b)) {
           achados.push({ ...b, canal: canal.nome, id: p.id, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta });
         }
       }
@@ -73,7 +74,7 @@ export default {
   async scheduled(evento, env) {
     const [todos, buscas] = await Promise.all([
       env.DB.prepare("SELECT * FROM canais ORDER BY nome").all<Canal>(),
-      env.DB.prepare("SELECT termo, maximo FROM buscas").all<Busca>(),
+      env.DB.prepare("SELECT termo, minimo, maximo FROM buscas").all<Busca>(),
     ]);
     const { grupo, itens: canais } = doGrupo(todos.results, evento.cron);
     // Cada canal grava o próprio avanço: se a CPU acabar no meio, o resto não se perde.

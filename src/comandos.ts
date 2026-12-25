@@ -1,6 +1,6 @@
 import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
-import { formatarPreco, lerPreco } from "./dinheiro.ts";
+import { descreverFaixa, separarFaixa, type Faixa } from "./dinheiro.ts";
 import { buscarNoHistorico, resumir } from "./historico.ts";
 import { confiavel, consultarPrecos, guardarPrecos } from "./precos.ts";
 import { consultarStatus } from "./status.ts";
@@ -9,7 +9,7 @@ import { escapar, type Mensagem } from "./telegram.ts";
 type Passo = "produto" | "preco" | "precos" | "remover" | "adicionarcanal" | "removercanal";
 
 export type Comando =
-  | { tipo: "buscar"; termo: string; maximo: number }
+  | ({ tipo: "buscar"; termo: string } & Faixa)
   | { tipo: "precos" | "remover" | "adicionarcanal" | "removercanal"; alvo: string }
   | { tipo: "perguntar"; passo: Passo; termo?: string; erro?: string }
   | { tipo: "exemplo" }
@@ -23,6 +23,9 @@ Você diz o produto e o preço máximo. Eu leio os canais de promoção a cada 5
 <b>Acompanhar um produto</b>
 Toque em /buscar e responda às perguntas, ou mande tudo de uma vez:
 <code>/buscar galaxy a36 1100</code>
+
+<b>Definir preço mínimo e máximo</b>
+<code>/buscar galaxy a36 900 a 1100</code>
 
 <b>Ignorar versões que você não quer</b>
 <code>/buscar iphone 15 -pro -plus 3500</code>
@@ -54,11 +57,11 @@ const PERGUNTAS: Record<Exclude<Passo, "preco">, string> = {
   removercanal: "Qual canal você quer tirar? Mande o nome.",
 };
 
-function comProduto(texto: string, maximo: number | null): Comando {
+function comProduto(texto: string, faixa: Faixa | null): Comando {
   const termo = texto.trim().split(/\s+/).join(" ").toLowerCase();
   if (termo.length < 2 || !termo.split(" ").some((p) => /^[\p{L}\p{N}]/u.test(p))) return { tipo: "perguntar", passo: "produto" };
   if (termo.length > 80) return { tipo: "perguntar", passo: "produto", erro: "Esse nome está longo demais (máximo de 80 letras)." };
-  return maximo ? { tipo: "buscar", termo, maximo } : { tipo: "perguntar", passo: "preco", termo };
+  return faixa ? { tipo: "buscar", termo, ...faixa } : { tipo: "perguntar", passo: "preco", termo };
 }
 
 export function interpretar(texto: string): Comando {
@@ -67,12 +70,9 @@ export function interpretar(texto: string): Comando {
 
   switch (comando) {
     case "/buscar": {
-      const maximo = resto.length > 1 ? lerPreco(resto.at(-1)!) : null;
-      if (maximo) {
-        resto.pop();
-        if (/^r\$$/i.test(resto.at(-1) ?? "")) resto.pop();
-      }
-      return comProduto(resto.join(" "), maximo);
+      const tudo = resto.join(" ");
+      const s = separarFaixa(tudo);
+      return s?.resto ? comProduto(s.resto, s.faixa) : comProduto(s?.faixa.minimo ? "" : tudo, null);
     }
     case "/precos":
     case "/remover":
@@ -98,18 +98,18 @@ export function interpretar(texto: string): Comando {
 export function continuar(passo: Passo, termo: string | null, texto: string): Comando {
   if (passo === "produto") return comProduto(texto, null);
   if (passo !== "preco") return { tipo: passo, alvo: texto.trim() };
-  const maximo = lerPreco(texto);
-  return maximo && termo
-    ? { tipo: "buscar", termo, maximo }
-    : { tipo: "perguntar", passo, termo: termo ?? "", erro: "Não entendi o preço. Mande só o número, como <code>1100</code>." };
+  const s = separarFaixa(texto);
+  return s && !s.resto && termo
+    ? { tipo: "buscar", termo, ...s.faixa }
+    : { tipo: "perguntar", passo, termo: termo ?? "", erro: "Não entendi o preço. Mande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>." };
 }
 
 async function listar(db: D1Database): Promise<string> {
   const { results } = await db
-    .prepare("SELECT id, termo, maximo FROM buscas ORDER BY id")
-    .all<{ id: number; termo: string; maximo: number }>();
+    .prepare("SELECT id, termo, minimo, maximo FROM buscas ORDER BY id")
+    .all<{ id: number; termo: string } & Faixa>();
   if (!results.length) return `Nenhum produto na lista.\n${EXEMPLO_BUSCAR}`;
-  const itens = results.map((b) => `${b.id}. <b>${escapar(b.termo)}</b>\n    até ${formatarPreco(b.maximo)}`);
+  const itens = results.map((b) => `${b.id}. <b>${escapar(b.termo)}</b>\n    ${descreverFaixa(b)}`);
   return `<b>Produtos acompanhados</b>\n\n${itens.join("\n")}`;
 }
 
@@ -134,7 +134,7 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
       .bind(c.passo, c.termo ?? null, agora)
       .run();
     if (c.erro) return { html: c.erro };
-    if (c.passo === "preco") return { html: `Até quanto quer pagar em <b>${escapar(c.termo ?? "")}</b>?\nExemplo: <code>1100</code>` };
+    if (c.passo === "preco") return { html: `Quanto quer pagar em <b>${escapar(c.termo ?? "")}</b>?\nMande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>.` };
     const lista = c.passo === "remover" || c.passo === "precos" ? `${await listar(db)}\n\n` : c.passo === "removercanal" ? `${await listarCanais(db)}\n\n` : "";
     return { html: lista + PERGUNTAS[c.passo] + "\n\nPara desistir: /cancelar" };
   }
@@ -166,19 +166,19 @@ async function responder(
     case "buscar": {
       const { meta } = await db
         .prepare(
-          `INSERT INTO buscas (termo, maximo)
-           SELECT ?1, ?2 WHERE (SELECT count(*) FROM buscas WHERE termo <> ?1) < ?3
-           ON CONFLICT (termo) DO UPDATE SET maximo = excluded.maximo`,
+          `INSERT INTO buscas (termo, maximo, minimo)
+           SELECT ?1, ?2, ?4 WHERE (SELECT count(*) FROM buscas WHERE termo <> ?1) < ?3
+           ON CONFLICT (termo) DO UPDATE SET maximo = excluded.maximo, minimo = excluded.minimo`,
         )
-        .bind(c.termo, c.maximo, MAX_BUSCAS)
+        .bind(c.termo, c.maximo, MAX_BUSCAS, c.minimo ?? 0)
         .run();
       if (!meta.changes) return `O limite é de ${MAX_BUSCAS} produtos. Remova algum com /remover.`;
-      const confirmacao = `Acompanhando <b>${escapar(c.termo)}</b> até <b>${formatarPreco(c.maximo)}</b>.\nAviso assim que aparecer um post novo.`;
+      const confirmacao = `Acompanhando <b>${escapar(c.termo)}</b> <b>${descreverFaixa(c)}</b>.\nAviso assim que aparecer um post novo.`;
       try {
         const ofertas = await buscarNoHistorico(c, db);
         const precos = ofertas.filter(confiavel).map((o) => ({ termo: c.termo, canal: o.canal, post: o.id, em: o.em, preco: o.preco }));
         if (precos.length) await guardarPrecos(precos, db).run();
-        return `${confirmacao}\n\n${resumir(ofertas, c.maximo, Math.floor(Date.now() / 1000))}`;
+        return `${confirmacao}\n\n${resumir(ofertas, c, Math.floor(Date.now() / 1000))}`;
       } catch (e) {
         // A busca já foi salva: falha no histórico não pode parecer que ela falhou.
         console.error("Falha no histórico:", e);
