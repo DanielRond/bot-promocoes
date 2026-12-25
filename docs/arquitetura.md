@@ -1,0 +1,55 @@
+# Arquitetura
+
+Proposta ainda não implementada.
+
+## Decisões
+
+| Decisão | Motivo |
+|---|---|
+| Ler canais, não pesquisar em lojas | O post já traz cupom e preço final; lojas bloqueiam robôs |
+| Página pública, não conta pessoal | Não precisa de login nem de conexão permanente |
+| Cloudflare Workers, não GitHub Actions | Agendamento mais pontual e comandos respondidos na hora |
+| D1 (SQLite) para os dados | Incluído no plano grátis |
+
+## Fluxos
+
+**Agendado (a cada 5 min):** para cada canal, buscar os posts novos → extrair
+preço e cupom → comparar com as buscas → avisar → gravar o último post lido.
+
+**Webhook:** recebe `/buscar`, `/listar` e `/remover`. Valida o cabeçalho
+`X-Telegram-Bot-Api-Secret-Token` e o ID do dono antes de qualquer ação.
+
+## Limites do plano grátis
+
+Conferidos em 25/12/2026 na documentação de
+[Workers](https://developers.cloudflare.com/workers/platform/limits/) e
+[D1](https://developers.cloudflare.com/d1/platform/pricing/).
+
+| Recurso | Limite |
+|---|---|
+| CPU por execução | **10 ms** (espera de rede não conta) |
+| Requisições externas por execução | 50 |
+| Agendamentos por conta | 5 |
+| Requisições recebidas | 100 mil/dia |
+| D1 | 5 milhões de linhas lidas e 100 mil escritas/dia |
+
+**A CPU é o principal risco.** Uma página cheia tem 100 a 140 KB. Por isso:
+
+- Guardar o ID do último post e pedir `t.me/s/<canal>?after=<id>`. Em teste, a
+  página caiu para cerca de 19 KB sem posts novos e 34 KB com três.
+- Se ainda passar do limite, dividir os canais entre execuções.
+- Medir no Cloudflare antes de acrescentar canais.
+
+## Dados
+
+- `buscas`: termo, preço máximo em centavos
+- `canais`: nome, ID do último post lido
+- `avisos`: chave da oferta, preço, data (evita avisos repetidos)
+
+Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antigos.
+
+## A validar
+
+- [ ] `t.me/s/` responde a partir do Cloudflare (só foi testado de um PC)
+- [ ] O processamento cabe em 10 ms com todos os canais
+- [ ] O que conta como oferta repetida: vários canais postam a mesma com links diferentes

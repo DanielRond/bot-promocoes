@@ -35,7 +35,14 @@ Exemplo: Galaxy A36 por no máximo R$ 1.250.
 
 ## Próximos passos
 
-- [ ] Escolher de 3 a 5 canais
+- [x] Testar canais e listar os melhores ([docs/canais.md](docs/canais.md))
+- [ ] Confirmar a lista inicial de canais
 - [ ] Testar a leitura das páginas a partir do Cloudflare
 - [ ] Criar o bot no BotFather
 - [ ] Implementar a primeira versão
+
+## Documentação
+
+- [Arquitetura e limites](docs/arquitetura.md)
+- [Canais testados](docs/canais.md)
+- [Guia para agentes de IA](AGENTS.md)

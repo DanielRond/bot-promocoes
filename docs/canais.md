@@ -1,0 +1,45 @@
+# Canais
+
+Testados em 25/12/2026 com `scripts/testar-canais.mjs`. "A36" é o número de posts
+que citam o termo na primeira página da busca, que mostra até 20.
+
+## Sugeridos para começar
+
+| Canal | Ritmo (20 posts em) | A36 | Post mais recente do A36 |
+|---|---|---|---|
+| `achadosdotb` | 19,5 h | 20 | 24/12 |
+| `pelandobr` | 3 h | 20 | 22/12 |
+| `ofertasgamer_oficial` | 27 h | 20 | 18/12 |
+| `pcdofafapromo` | 40 h | 20 | 18/12 |
+| `xetdaspromocoes` | 1,9 h | 20 | 18/12 |
+| `pechinchou` | 2,3 h | 20 | 17/12 |
+| `Fraguas84Oficial` | 41 h | 20 | 13/12 |
+
+## Abrem, mas são menos úteis para celular
+
+| Canal | Observação |
+|---|---|
+| `cupomonline` | Volume muito alto (20 posts em 0,7 h), 4 posts do A36 |
+| `lipeofertas` | 2 posts do A36, o último em 19/09 |
+| `juaocupons` | Foco em cupons gerais, 1 post do A36 em 2025 |
+| `sacaai` | Só notebooks |
+| `promobit` | Hardware de PC; não parece ser do site Promobit |
+
+## Descartados
+
+- **Parados:** `hardmobpromo`, `canaltechofertas`, `zoomofertas`
+- **Sem página pública:** `ctofertas`, `promobitoficial`, `pelando`, `gatry`
+
+## Formatos reais de preço
+
+| Trecho do post | Correto | Cuidado |
+|---|---|---|
+| `R$ 1235 -CUPOM: OFFHOJE` | 1.235,00 | Sem separador de milhar |
+| `Valor: R$1.279,91 no PIX` | 1.279,91 | Sem espaço após `R$` |
+| `De R$ 2538 Por R$ 1279` | 1.279,00 | O primeiro valor é o antigo |
+| `De R$ 2.212,86 R$ 1.231,52 no Pix` | 1.231,52 | Preço antigo sem a palavra "por" |
+| `R$ 1 no PIX com cupom` (um A36) | duvidoso | Provável erro: preço irreal deve gerar aviso com ressalva |
+| `R$ 150 OFF em Smartphones [...] Galaxy A16 R$ 739 [...] Galaxy A36 R$ 1347` | 1.347,00 | Vários produtos; `R$ 150 OFF` é desconto |
+| `oferta exclusiva cliente meli+ [...] R$ 1.265` | 1.265,00 | Preço condicionado a assinatura: sinalizar |
+
+O cupom aparece como `Cupom: X`, `CUPOM: X`, `Use o cupom X` e `com cupom: X`.
