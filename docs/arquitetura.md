@@ -1,6 +1,6 @@
 # Arquitetura
 
-Proposta ainda não implementada.
+Implementado: leitura agendada e tabela `canais`. O resto é proposta.
 
 ## Decisões
 
@@ -47,6 +47,15 @@ Conferidos em 25/12/2026 na documentação de
 - `avisos`: chave da oferta, preço, data (evita avisos repetidos)
 
 Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antigos.
+
+## Teste no Cloudflare
+
+1. `npx wrangler login`
+2. `npx wrangler d1 create bot-promocoes --binding DB --update-config`
+3. `npm run db:remoto`
+4. `npm run deploy`
+5. `npm run logs`: conferir `outcome`, `cpuTime` e `falhas`. A primeira execução lê
+   páginas cheias (pior caso); as seguintes mostram o custo normal.
 
 ## A validar
 

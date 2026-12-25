@@ -5,7 +5,7 @@ produto aparece dentro do preço desejado, já considerando cupons.
 
 Exemplo: Galaxy A36 por no máximo R$ 1.250.
 
-**Status:** planejamento, ainda sem código.
+**Status:** em desenvolvimento. Já lê os canais; ainda não filtra nem avisa.
 
 ## Plano
 
@@ -36,8 +36,9 @@ Exemplo: Galaxy A36 por no máximo R$ 1.250.
 ## Próximos passos
 
 - [x] Testar canais e listar os melhores ([docs/canais.md](docs/canais.md))
-- [ ] Confirmar a lista inicial de canais
-- [ ] Testar a leitura das páginas a partir do Cloudflare
+- [x] Definir os 7 canais iniciais
+- [x] Ler os canais localmente
+- [ ] Testar a leitura a partir do Cloudflare
 - [ ] Criar o bot no BotFather
 - [ ] Implementar a primeira versão
 

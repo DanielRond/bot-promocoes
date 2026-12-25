@@ -3,8 +3,9 @@
 Bot do Telegram que lê canais públicos de promoção e avisa o dono, no privado,
 quando um produto aparece até o preço desejado. Uso pessoal, um único usuário.
 
-**Estado atual:** planejamento. Ainda não há código do bot, só documentação e o
-script de teste de canais. Atualize esta linha quando isso mudar.
+**Estado atual:** o Worker lê os canais e guarda o último post de cada um. Ainda
+não foi publicado no Cloudflare, nem há filtro, avisos ou comandos do Telegram.
+Atualize esta linha quando isso mudar.
 
 ## Onde está cada coisa
 
@@ -13,6 +14,10 @@ script de teste de canais. Atualize esta linha quando isso mudar.
 | `README.md` | Visão geral e próximos passos |
 | `docs/arquitetura.md` | Decisões, limites da hospedagem e modelo de dados. Leia antes de implementar |
 | `docs/canais.md` | Canais testados e formatos reais de post. Leia antes de mexer no extrator de preço |
+| `src/index.ts` | Entrada do Worker (leitura agendada) |
+| `src/leitura.ts` | Baixa a página de um canal |
+| `src/pagina.ts` | Extrai posts do HTML (funções puras) |
+| `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
 | `.claude/skills/testar-canais/` | Passo a passo para avaliar um canal novo |
 
@@ -46,7 +51,13 @@ O repositório é **público**.
 ## Comandos
 
 ```bash
+npm test             # testes do extrator
+npm run tipos        # checagem de tipos
+npm run db:local     # cria o banco local
+npm run dev          # Worker local; dispare em /cdn-cgi/handler/scheduled
+npm run deploy       # publica (só com pedido do dono)
+npm run logs         # logs ao vivo, com cpuTime de cada execução
 node scripts/testar-canais.mjs --termo "A36" <canal> [...]
 ```
 
-Ainda não há build, testes ou deploy. Acrescente os comandos aqui ao criá-los.
+Antes de cada commit, rode `npm test` e `npm run tipos`.

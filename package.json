@@ -1,0 +1,22 @@
+{
+  "name": "bot-promocoes",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "tipos": "tsc",
+    "dev": "wrangler dev --test-scheduled",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remoto": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail --format json"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

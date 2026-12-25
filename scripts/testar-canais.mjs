@@ -4,6 +4,11 @@
 //
 // Uso: node scripts/testar-canais.mjs [--termo "A36"] <canal|link> [...]
 
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+
+// O padrão do Node (250 ms) derruba conexões lentas com o Telegram.
+setDefaultAutoSelectFamilyAttemptTimeout(5_000);
+
 const args = process.argv.slice(2);
 let termo = null;
 const i = args.indexOf("--termo");
