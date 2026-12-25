@@ -1,3 +1,4 @@
+import { guardarPosts, temPreco } from "./historico.ts";
 import { ehPaginaDeCanal, extrairPosts, nomeOficial } from "./pagina.ts";
 import { escapar } from "./telegram.ts";
 
@@ -51,7 +52,8 @@ export async function adicionarCanal(texto: string, db: D1Database): Promise<str
     return existe ? `Já acompanho @${escapar(nome)}.` : `O limite é de ${MAX_CANAIS} canais. Tire algum com /removercanal.`;
   }
 
-  const comPreco = posts.filter((p) => /R\$|\bpix\b/i.test(p.texto)).length;
+  await guardarPosts(nome, posts, db).run();
+  const comPreco = posts.filter((p) => temPreco(p.texto)).length;
   const alerta = comPreco < posts.length / 4 ? "\n\n<i>Atenção: poucos posts recentes têm preço. Talvez ele não renda avisos.</i>" : "";
   return `Agora acompanho <b>@${escapar(nome)}</b>.\n${comPreco} dos ${posts.length} posts mais recentes têm preço.${alerta}`;
 }

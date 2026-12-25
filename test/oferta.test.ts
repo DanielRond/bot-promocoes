@@ -93,3 +93,12 @@ test("dois preços válidos: fica o menor; oferta encerrada é ignorada", () => 
   assert.equal(oferta?.ressalvas.length, 1);
   assert.equal(acharOferta(texto + "\n⛔ ENCERRADA ⛔", A36), null);
 });
+
+test("comparar o mesmo post com várias buscas não mistura resultados", () => {
+  const texto = "Samsung\nGalaxy A36 128\nGB\nR$ 999";
+  const s24 = { termo: "galaxy s24", maximo: 500000 };
+  assert.equal(acharOferta(texto, A36)?.preco, 99900);
+  assert.equal(acharOferta(texto, s24), null);
+  assert.equal(acharOferta("Galaxy S24\nR$ 2.000", s24)?.preco, 200000);
+  assert.equal(acharOferta(texto, A36)?.preco, 99900);
+});

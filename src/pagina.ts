@@ -3,6 +3,8 @@
 
 export interface Post {
   id: number;
+  /** Data do post, em segundos desde 1970. */
+  em: number;
   texto: string;
 }
 
@@ -32,6 +34,8 @@ export function nomeOficial(html: string): string | null {
 export function extrairPosts(html: string, depoisDe = 0): Post[] {
   const MARCA_POST = 'data-post="';
   const MARCA_TEXTO = "js-message_text";
+  const MARCA_DATA = '<time datetime="';
+  const agora = Math.floor(Date.now() / 1000);
   const posts: Post[] = [];
 
   let pos = html.indexOf(MARCA_POST);
@@ -48,7 +52,9 @@ export function extrairPosts(html: string, depoisDe = 0): Post[] {
         const abre = html.indexOf(">", marca) + 1;
         texto = limparHtml(html.slice(abre, html.indexOf("</div>", abre)));
       }
-      posts.push({ id, texto });
+      const data = html.indexOf(MARCA_DATA, inicio);
+      const ms = data !== -1 && data < fim ? Date.parse(html.slice(data + MARCA_DATA.length, html.indexOf('"', data + MARCA_DATA.length))) : NaN;
+      posts.push({ id, em: Number.isNaN(ms) ? agora : ms / 1000, texto });
     }
     pos = proximo;
   }

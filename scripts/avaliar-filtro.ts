@@ -6,7 +6,7 @@
 
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { formatarPreco, lerPreco } from "../src/dinheiro.ts";
-import { acharOferta } from "../src/oferta.ts";
+import { lerOferta } from "../src/oferta.ts";
 import { extrairPosts } from "../src/pagina.ts";
 
 setDefaultAutoSelectFamilyAttemptTimeout(5_000);
@@ -28,7 +28,7 @@ const relatorios = await Promise.all(
         signal: AbortSignal.timeout(20_000),
       });
       const posts = extrairPosts(await r.text()).filter((p) => p.texto.toLowerCase().includes(modelo.toLowerCase()));
-      const lidos = posts.map((p) => ({ ...p, oferta: acharOferta(p.texto, { termo, maximo: Number.MAX_SAFE_INTEGER }) }));
+      const lidos = posts.map((p) => ({ ...p, oferta: lerOferta(p.texto, { termo, maximo }) }));
       const ate = lidos.filter((p) => p.oferta && p.oferta.preco <= maximo);
       const falhas = lidos.filter((p) => !p.oferta).slice(-3);
       return [

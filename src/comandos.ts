@@ -1,6 +1,7 @@
 import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
 import { formatarPreco, lerPreco } from "./dinheiro.ts";
+import { buscarNoHistorico, resumir } from "./historico.ts";
 import { escapar, type Mensagem } from "./telegram.ts";
 
 type Passo = "produto" | "preco" | "remover" | "adicionarcanal" | "removercanal";
@@ -156,7 +157,14 @@ async function responder(
         .bind(c.termo, c.maximo, MAX_BUSCAS)
         .run();
       if (!meta.changes) return `O limite é de ${MAX_BUSCAS} produtos. Remova algum com /remover.`;
-      return `Acompanhando <b>${escapar(c.termo)}</b> até <b>${formatarPreco(c.maximo)}</b>.\nAviso assim que aparecer um post novo.`;
+      const confirmacao = `Acompanhando <b>${escapar(c.termo)}</b> até <b>${formatarPreco(c.maximo)}</b>.\nAviso assim que aparecer um post novo.`;
+      try {
+        return `${confirmacao}\n\n${resumir(await buscarNoHistorico(c, db), c.maximo, Math.floor(Date.now() / 1000))}`;
+      } catch (e) {
+        // A busca já foi salva: falha no histórico não pode parecer que ela falhou.
+        console.error("Falha no histórico:", e);
+        return confirmacao;
+      }
     }
     case "remover": {
       const removida = await db

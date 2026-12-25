@@ -1,6 +1,7 @@
 import { avisar, type Achado } from "./avisos.ts";
 import { executar } from "./comandos.ts";
 import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
+import { guardarPosts, limparAntigos } from "./historico.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { acharOferta, type Busca } from "./oferta.ts";
 import { enviar, type Mensagem } from "./telegram.ts";
@@ -38,9 +39,10 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
     // Só avança depois de avisar: se o envio falhar, os posts são relidos.
     const ultimo = posts.at(-1)?.id;
     if (ultimo) {
-      await env.DB.prepare("UPDATE canais SET ultimo_post = ?1 WHERE nome = ?2 AND ultimo_post < ?1")
-        .bind(ultimo, canal.nome)
-        .run();
+      await env.DB.batch([
+        guardarPosts(canal.nome, posts, env.DB),
+        env.DB.prepare("UPDATE canais SET ultimo_post = ?1 WHERE nome = ?2 AND ultimo_post < ?1").bind(ultimo, canal.nome),
+      ]);
     }
     return { canal: canal.nome, ok: true, inicial, novos: posts.length, kb, achados, avisados };
   } catch (e) {
@@ -77,6 +79,7 @@ export default {
     // Texto, e não objeto: o console local esconde objetos aninhados.
     console.log(JSON.stringify({ evento: "leitura", grupo, falhas, leituras }));
     await tratarFalhas(canais, leituras, env);
+    await limparAntigos(env.DB, Math.floor(Date.now() / 1000));
   },
 
   /** Webhook do Telegram. */

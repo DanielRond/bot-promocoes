@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ehPaginaDeCanal, extrairPosts, limparHtml } from "../src/pagina.ts";
+import { ehPaginaDeCanal, extrairPosts as extrair, limparHtml } from "../src/pagina.ts";
+
+const extrairPosts = (html: string, depoisDe?: number) => extrair(html, depoisDe).map(({ id, texto }) => ({ id, texto }));
 
 const post = (id: number, corpo: string) =>
   `<div class="tgme_widget_message_wrap"><div data-post="canal/${id}" data-view="x">${corpo}</div></div>`;
@@ -38,4 +40,11 @@ test("decodifica entidades uma única vez", () => {
 test("reconhece página de canal", () => {
   assert.equal(ehPaginaDeCanal('<div class="tgme_channel_info">'), true);
   assert.equal(ehPaginaDeCanal("<h1>Too many requests</h1>"), false);
+});
+
+test("lê a data do próprio post", () => {
+  const data = '<time datetime="2026-12-25T01:23:59+00:00" class="time">';
+  const [a, b] = extrair(post(10, texto("a")) + post(11, texto("b") + data));
+  assert.equal(b?.em, Date.parse("2026-12-25T01:23:59Z") / 1000);
+  assert.notEqual(a?.em, b?.em);
 });

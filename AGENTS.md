@@ -16,6 +16,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `src/index.ts` | Entrada do Worker: leitura agendada e webhook |
 | `src/comandos.ts` | Comandos e a conversa em etapas |
 | `src/canais.ts` | Listar, adicionar e remover canais pelo bot |
+| `src/historico.ts` | Guarda posts por 7 dias e responde o `/buscar` com ofertas recentes |
 | `src/falhas.ts` | Avisa quando um canal para de abrir e quando volta |
 | `src/avisos.ts` | Monta e envia avisos, sem repetir |
 | `src/telegram.ts`, `src/dinheiro.ts` | Envio de mensagens e formato de preço |
@@ -25,6 +26,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
 | `scripts/configurar-telegram.mjs` | Grava os secrets e registra o webhook |
 | `scripts/perfil-telegram.mjs` | Foto (`assets/perfil.svg`), descrições e menu do bot |
+| `scripts/preencher-historico.ts` | Gera o SQL dos últimos 7 dias, para rodar no PC |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
 | `scripts/avaliar-filtro.ts` | Mostra se o filtro lê os posts de um canal |
 | `.claude/skills/buscar-canais/` | Como achar e avaliar canais, com aprendizados que se acumulam |

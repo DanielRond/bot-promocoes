@@ -54,12 +54,18 @@ Conferidos em 25/12/2026 na documentação de
 - Dividir os canais entre execuções: com 13 de uma vez foram 7 ms e só 2 posts
   novos. O máximo é de 20 canais, 10 por execução.
 
+- O filtro prepara cada post uma vez e descarta cedo os que não citam o produto.
+  Antes disso, 30 posts x 20 buscas gastavam uns 21 ms no PC; depois, 1,5 ms.
+- O `/buscar` analisa no máximo 100 posts do histórico.
+
 ## Dados
 
 - `buscas`: termo, preço máximo em centavos
 - `canais`: nome, ID do último post lido e desde quando falha. O dono é avisado
   após 3 h de falha e quando o canal volta
 - `conversa`: pergunta em aberto
+- `posts`: posts com preço dos últimos 7 dias (uns 900 por dia). O `/buscar`
+  consulta só esta tabela: abrir os canais na hora passaria do limite de CPU
 - `avisos`: termo, preço e data. O mesmo produto e preço só é avisado de novo
   após 24 h, mesmo que venha de outro canal
 

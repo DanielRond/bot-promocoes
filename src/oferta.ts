@@ -34,15 +34,60 @@ const RESTRITO = /\bmeli\s*\+|\bexclusiv[oa]\b.*\b(?:prime|clientes?|assinantes?
 /** Abaixo desta fração do máximo, o preço provavelmente é erro de digitação ou acessório. */
 const FRACAO_SUSPEITA = 0.4;
 
-const normalizar = (s: string) =>
+export const normalizar = (s: string) =>
   s
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/(\d)\s+(gb|tb)\b/g, "$1$2");
+    .replace(/(\d)[ \t]+(gb|tb)\b/g, "$1$2");
 
 /** Muitos posts dizem só "Samsung A36": para a busca, "galaxy" e "samsung" se equivalem. */
-const unificarMarca = (s: string) => s.replace(/\b(?:samsung\s+galaxy|samsung)\b/g, "galaxy");
+const unificarMarca = (s: string) => s.replace(/\b(?:samsung[ \t]+galaxy|samsung)\b/g, "galaxy");
+
+interface Termo {
+  termo: string;
+  palavras: string[];
+  proibidas: string[];
+}
+
+interface PostPreparado {
+  texto: string;
+  normalizado: string;
+  /** Normalizado e com "samsung" trocado por "galaxy". */
+  unificado: string;
+  linhas: string[];
+  /** Linhas de `unificado`, nas mesmas posições de `linhas`. */
+  titulos: string[];
+}
+
+// Cada post é comparado com todas as buscas em sequência. Guardar o último post e
+// os termos já preparados evita repetir a parte cara (limite de 10 ms de CPU).
+const termos = new Map<string, Termo>();
+let ultimo: PostPreparado | null = null;
+
+function prepararTermo(original: string): Termo {
+  let t = termos.get(original);
+  if (!t) {
+    const termo = unificarMarca(normalizar(original));
+    const partes = termo.split(/\s+/).filter(Boolean);
+    t = {
+      termo,
+      palavras: partes.filter((p) => !p.startsWith("-")),
+      proibidas: partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => p.slice(1)),
+    };
+    if (termos.size > 100) termos.clear();
+    termos.set(original, t);
+  }
+  return t;
+}
+
+function prepararPost(texto: string): PostPreparado {
+  if (ultimo?.texto === texto) return ultimo;
+  const linhas = texto.split("\n").filter((l) => l.trim());
+  const normalizado = normalizar(linhas.join("\n"));
+  const unificado = unificarMarca(normalizado);
+  return (ultimo = { texto, normalizado, unificado, linhas, titulos: unificado.split("\n") });
+}
 
 /** Posição da última palavra encontrada (em geral, o modelo) se todas estiverem na linha; senão, -1. */
 function acharTermo(linha: string, palavras: string[]): number {
@@ -77,15 +122,21 @@ function acharCupom(texto: string): string | null {
 
 /** Oferta do produto até o preço máximo, ou null se o post não atende à busca. */
 export function acharOferta(texto: string, busca: Busca): Oferta | null {
-  const termo = unificarMarca(normalizar(busca.termo));
-  const partes = termo.split(/\s+/).filter(Boolean);
-  const palavras = partes.filter((p) => !p.startsWith("-"));
-  const proibidas = partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => p.slice(1));
-  if (ENCERRADA.test(normalizar(texto))) return null;
-  const linhas = texto.split("\n").filter((l) => l.trim());
+  const oferta = lerOferta(texto, busca);
+  return oferta && oferta.preco <= busca.maximo ? oferta : null;
+}
+
+/** Oferta do produto a qualquer preço. O máximo só serve para julgar se o preço é suspeito. */
+export function lerOferta(texto: string, busca: Busca): Oferta | null {
+  const { termo, palavras, proibidas } = prepararTermo(busca.termo);
+  const post = prepararPost(texto);
+  // Descarta cedo a grande maioria dos posts, que nem cita o produto.
+  if (!palavras.every((p) => post.unificado.includes(p))) return null;
+  if (ENCERRADA.test(post.normalizado)) return null;
+  const { linhas, titulos } = post;
 
   for (let i = 0; i < linhas.length; i++) {
-    const titulo = unificarMarca(normalizar(linhas[i]!));
+    const titulo = titulos[i]!;
     const pos = acharTermo(titulo, palavras);
     if (pos === -1 || COMPARACAO.test(titulo.slice(0, pos))) continue;
     if (proibidas.some((p) => acharTermo(titulo, [p]) !== -1)) return null;
@@ -103,7 +154,6 @@ export function acharOferta(texto: string, busca: Busca): Oferta | null {
     if (!precos.length) return null; // Citado só depois do preço: é outro produto.
 
     const menor = precos.reduce((a, b) => (b.valor < a.valor ? b : a));
-    if (menor.valor > busca.maximo) return null;
 
     const descricao = normalizar(linhas.slice(i, fim).join("\n") || linhas[i]!);
     const suspeito = menor.valor < busca.maximo * FRACAO_SUSPEITA;
@@ -117,7 +167,7 @@ export function acharOferta(texto: string, busca: Busca): Oferta | null {
     const ressalvas = [];
     if (suspeito) ressalvas.push("preço muito baixo");
     if (menor.aPartir) ressalvas.push("preço a partir de");
-    if (RESTRITO.test(normalizar(texto))) ressalvas.push("pode valer só para certos clientes ou cartões");
+    if (RESTRITO.test(post.normalizado)) ressalvas.push("pode valer só para certos clientes ou cartões");
 
     return {
       preco: menor.valor,
