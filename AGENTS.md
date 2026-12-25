@@ -14,7 +14,9 @@ ofertas, avisa no Telegram e aceita comandos.
 | `docs/arquitetura.md` | Decisões, limites da hospedagem e modelo de dados. Leia antes de implementar |
 | `docs/canais.md` | Canais testados e formatos reais de post. Leia antes de mexer no extrator de preço |
 | `src/index.ts` | Entrada do Worker: leitura agendada e webhook |
-| `src/comandos.ts` | `/buscar`, `/listar` e `/remover` |
+| `src/comandos.ts` | Comandos e a conversa em etapas |
+| `src/canais.ts` | Listar, adicionar e remover canais pelo bot |
+| `src/falhas.ts` | Avisa quando um canal para de abrir e quando volta |
 | `src/avisos.ts` | Monta e envia avisos, sem repetir |
 | `src/telegram.ts`, `src/dinheiro.ts` | Envio de mensagens e formato de preço |
 | `src/leitura.ts` | Baixa a página de um canal |
@@ -33,8 +35,9 @@ ofertas, avisa no Telegram e aceita comandos.
 - **Sem PC ligado.** Tudo roda no Cloudflare Workers.
 - **Sem a conta pessoal do Telegram.** Só páginas públicas `t.me/s/<canal>`;
   nada de Telethon, MTProto ou arquivo de sessão.
-- **Produtos não são fixos.** Ficam na tabela `buscas` e mudam pelos comandos;
-  nunca coloque produto ou preço no código.
+- **Produtos e canais não são fixos.** Ficam nas tabelas `buscas` e `canais` e
+  mudam pelos comandos; nunca os coloque no código. A lista real está no banco:
+  `npx wrangler d1 execute DB --remote --command "SELECT nome FROM canais"`.
 - **Só o dono usa o bot.** Mensagens de outros IDs são ignoradas.
 
 ## Segurança

@@ -49,8 +49,9 @@ Prefira canais que já tiveram ofertas até o preço buscado e que não repetem 
 em uso. Cada canal custa CPU (limite de 10 ms, ver `docs/arquitetura.md`): se
 estiver perto do limite, proponha trocar em vez de somar.
 
-Para incluir, crie uma migração nova em `migrations/` com o `INSERT`. Publicar
-(`npm run db:remoto` e `npm run deploy`) só com o pedido ou o aceite do dono.
+Para incluir, o dono manda `/adicionarcanal <nome>` no bot: não precisa de
+migração nem de publicar. Só publique (`npm run deploy`), com o aceite dele, se
+mudou o filtro.
 
 ## 6. Registrar o que aprendeu
 

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { montarAviso } from "../src/avisos.ts";
-import { interpretar } from "../src/comandos.ts";
+import { lerNomeDeCanal } from "../src/canais.ts";
+import { continuar, interpretar } from "../src/comandos.ts";
 import { formatarPreco, lerPreco } from "../src/dinheiro.ts";
+import { avaliarFalha, montarAvisoDeFalha } from "../src/falhas.ts";
+import type { Canal } from "../src/leitura.ts";
 import { enviar } from "../src/telegram.ts";
 
 test("lê e formata preços", () => {
@@ -23,12 +26,48 @@ test("interpreta /buscar", () => {
   assert.deepEqual(interpretar("/buscar iphone 15 -pro 3500"), { tipo: "buscar", termo: "iphone 15 -pro", maximo: 350000 });
 });
 
-test("explica o que faltou", () => {
-  for (const t of ["/buscar", "/buscar galaxy a36", "/buscar 1100", "/buscar -pro 1100", "/remover"]) {
+test("pergunta o que faltou", () => {
+  const passo = (t: string) => {
     const c = interpretar(t);
-    assert.ok(c.tipo === "ajuda" && c.erro, t);
+    return c.tipo === "perguntar" ? c.passo : c.tipo;
+  };
+  assert.equal(passo("/buscar"), "produto");
+  assert.equal(passo("/buscar -pro 1100"), "produto");
+  assert.equal(passo("/buscar galaxy a36"), "preco");
+  assert.equal(passo("/remover"), "remover");
+  assert.equal(passo("/adicionarcanal"), "adicionarcanal");
+  assert.equal(passo("oi"), "ajuda");
+});
+
+test("conversa: produto, depois preço", () => {
+  // Número no fim do nome é parte do produto, não preço.
+  assert.deepEqual(continuar("produto", null, "iPhone 15"), { tipo: "perguntar", passo: "preco", termo: "iphone 15" });
+  assert.deepEqual(continuar("preco", "iphone 15", "R$ 3.500"), { tipo: "buscar", termo: "iphone 15", maximo: 350000 });
+  const erro = continuar("preco", "iphone 15", "barato");
+  assert.ok(erro.tipo === "perguntar" && erro.passo === "preco" && erro.termo === "iphone 15" && erro.erro);
+  assert.deepEqual(continuar("removercanal", null, " @Canal "), { tipo: "removercanal", alvo: "@Canal" });
+});
+
+test("reconhece nome e link de canal", () => {
+  for (const t of ["pelandobr", "@pelandobr", "t.me/pelandobr", "https://t.me/s/pelandobr", "https://t.me/pelandobr/123?x=1"]) {
+    assert.equal(lerNomeDeCanal(t), "pelandobr", t);
   }
-  assert.deepEqual(interpretar("oi"), { tipo: "ajuda" });
+  for (const t of ["https://t.me/+AbCdEf123", "https://google.com/canal", "a b", ""]) assert.equal(lerNomeDeCanal(t), null, t);
+});
+
+test("falha de canal: avisa uma vez após 3 h e quando volta", () => {
+  const h = 3600;
+  const bom: Canal = { nome: "c", ultimo_post: 1, falha_desde: null, falha_avisada: 0 };
+  assert.equal(avaliarFalha(bom, true, 0), null);
+  assert.deepEqual(avaliarFalha(bom, false, h), { canal: "c", falha_desde: h, falha_avisada: 0 });
+  const caindo = { ...bom, falha_desde: h };
+  assert.equal(avaliarFalha(caindo, false, 3 * h), null);
+  assert.equal(avaliarFalha(caindo, false, 4 * h)?.aviso, "caiu");
+  assert.equal(avaliarFalha(caindo, true, 2 * h)?.aviso, undefined);
+  const avisado = { ...caindo, falha_avisada: 1 };
+  assert.equal(avaliarFalha(avisado, false, 9 * h), null);
+  assert.equal(avaliarFalha(avisado, true, 9 * h)?.aviso, "voltou");
+  assert.equal(montarAvisoDeFalha([avaliarFalha(bom, false, 1)!]), null);
 });
 
 const achado = {

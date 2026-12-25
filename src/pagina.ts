@@ -23,6 +23,11 @@ export function ehPaginaDeCanal(html: string): boolean {
   return html.includes("tgme_channel_info");
 }
 
+/** Nome do canal como aparece nos posts. Um canal pode abrir por mais de um endereço. */
+export function nomeOficial(html: string): string | null {
+  return html.match(/data-post="(\w+)\//)?.[1] ?? null;
+}
+
 /** Posts com ID maior que `depoisDe`, do mais antigo ao mais novo. */
 export function extrairPosts(html: string, depoisDe = 0): Post[] {
   const MARCA_POST = 'data-post="';

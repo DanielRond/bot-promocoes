@@ -1,8 +1,12 @@
 import { avisar, type Achado } from "./avisos.ts";
 import { executar } from "./comandos.ts";
+import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { acharOferta, type Busca } from "./oferta.ts";
 import { enviar, type Mensagem } from "./telegram.ts";
+
+/** Igual ao primeiro agendamento de wrangler.jsonc. */
+const CRON_GRUPO_0 = "*/5 * * * *";
 
 interface Env {
   DB: D1Database;
@@ -48,17 +52,31 @@ interface Atualizacao {
   message?: { text?: string; from?: { id: number }; chat: { id: number; type: string } };
 }
 
+async function tratarFalhas(canais: Canal[], leituras: { ok: boolean }[], env: Env) {
+  const agora = Math.floor(Date.now() / 1000);
+  const mudancas = canais.flatMap((c, i) => avaliarFalha(c, leituras[i]!.ok, agora) ?? []);
+  if (!mudancas.length) return;
+  // Avisa antes de gravar: se o envio falhar, tenta de novo na próxima leitura.
+  const html = montarAvisoDeFalha(mudancas);
+  if (html && env.TELEGRAM_TOKEN && env.DONO_ID) await enviar(env.TELEGRAM_TOKEN, env.DONO_ID, { html });
+  await gravarFalhas(mudancas, env.DB);
+}
+
 export default {
-  async scheduled(_evento, env) {
-    const [canais, buscas] = await Promise.all([
-      env.DB.prepare("SELECT nome, ultimo_post FROM canais").all<Canal>(),
+  async scheduled(evento, env) {
+    const [todos, buscas] = await Promise.all([
+      env.DB.prepare("SELECT * FROM canais ORDER BY nome").all<Canal>(),
       env.DB.prepare("SELECT termo, maximo FROM buscas").all<Busca>(),
     ]);
+    // Dois agendamentos dividem os canais para caber no limite de CPU.
+    const grupo = evento.cron === CRON_GRUPO_0 ? 0 : 1;
+    const canais = todos.results.filter((_, i) => i % 2 === grupo);
     // Cada canal grava o próprio avanço: se a CPU acabar no meio, o resto não se perde.
-    const leituras = await Promise.all(canais.results.map((c) => processar(c, buscas.results, env)));
+    const leituras = await Promise.all(canais.map((c) => processar(c, buscas.results, env)));
     const falhas = leituras.filter((l) => !l.ok).length;
     // Texto, e não objeto: o console local esconde objetos aninhados.
-    console.log(JSON.stringify({ evento: "leitura", falhas, leituras }));
+    console.log(JSON.stringify({ evento: "leitura", grupo, falhas, leituras }));
+    await tratarFalhas(canais, leituras, env);
   },
 
   /** Webhook do Telegram. */

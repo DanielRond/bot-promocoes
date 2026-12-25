@@ -3,6 +3,8 @@ import { ehPaginaDeCanal, extrairPosts, type Post } from "./pagina.ts";
 export interface Canal {
   nome: string;
   ultimo_post: number;
+  falha_desde: number | null;
+  falha_avisada: number;
 }
 
 export interface Leitura {

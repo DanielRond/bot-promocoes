@@ -13,10 +13,12 @@ Código completo da primeira versão. O que falta confirmar está em "A validar"
 
 ## Fluxos
 
-**Agendado (a cada 5 min):** para cada canal, buscar os posts novos → extrair
+**Agendado:** dois agendamentos, cada um a cada 5 min e com metade dos canais,
+para caber na CPU. Para cada canal, buscar os posts novos → extrair
 preço e cupom → comparar com as buscas → avisar → gravar o último post lido.
 
-**Webhook:** recebe `/buscar`, `/listar` e `/remover`. Valida o cabeçalho
+**Webhook:** recebe os comandos. Sem argumentos, o bot pergunta o que falta e
+guarda o passo em `conversa` por até 1 h. Valida o cabeçalho
 `X-Telegram-Bot-Api-Secret-Token` e o ID do dono antes de qualquer ação.
 
 ## Regras do filtro
@@ -49,13 +51,15 @@ Conferidos em 25/12/2026 na documentação de
 
 - Guardar o ID do último post e pedir `t.me/s/<canal>?after=<id>`. Em teste, a
   página caiu para cerca de 19 KB sem posts novos e 34 KB com três.
-- Se ainda passar do limite, dividir os canais entre execuções.
-- Medir no Cloudflare antes de acrescentar canais.
+- Dividir os canais entre execuções: com 13 de uma vez foram 7 ms e só 2 posts
+  novos. O máximo é de 20 canais, 10 por execução.
 
 ## Dados
 
 - `buscas`: termo, preço máximo em centavos
-- `canais`: nome, ID do último post lido
+- `canais`: nome, ID do último post lido e desde quando falha. O dono é avisado
+  após 3 h de falha e quando o canal volta
+- `conversa`: pergunta em aberto
 - `avisos`: termo, preço e data. O mesmo produto e preço só é avisado de novo
   após 24 h, mesmo que venha de outro canal
 
@@ -81,5 +85,5 @@ Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antig
 ## A validar
 
 - [x] `t.me/s/` responde a partir do Cloudflare (25/12/2026)
-- [ ] O processamento cabe em 10 ms com 13 canais. Com 7: 23 ms na primeira
-      leitura (páginas cheias, tolerado) e 4 ms sem posts novos
+- [x] O processamento cabe em 10 ms. Com 7 canais: 23 ms na primeira leitura
+      (páginas cheias, tolerado) e 4 a 5 ms nas seguintes
