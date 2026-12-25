@@ -6,6 +6,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "instalar": "node scripts/instalar.mjs",
     "test": "node --test test/*.test.ts",
     "tipos": "tsc",
     "dev": "wrangler dev --test-scheduled",

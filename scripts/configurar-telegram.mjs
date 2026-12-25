@@ -66,6 +66,7 @@ const segredo = randomBytes(32).toString("hex");
 const r = spawnSync("npx", ["wrangler", "secret", "bulk"], {
   input: JSON.stringify({ TELEGRAM_TOKEN: token, DONO_ID: dono, WEBHOOK_SEGREDO: segredo }),
   stdio: ["pipe", "ignore", "inherit"],
+  shell: process.platform === "win32",
 });
 if (r.status !== 0) sair("Não consegui gravar os secrets no Cloudflare.");
 

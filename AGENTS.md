@@ -10,7 +10,7 @@ ofertas, avisa no Telegram e aceita comandos.
 
 | Caminho | Conteúdo |
 |---|---|
-| `README.md` | Visão geral e próximos passos |
+| `README.md` | Instalação e uso, para quem nunca viu o projeto |
 | `docs/arquitetura.md` | Decisões, limites da hospedagem e modelo de dados. Leia antes de implementar |
 | `docs/canais.md` | Canais testados e formatos reais de post. Leia antes de mexer no extrator de preço |
 | `src/index.ts` | Entrada do Worker: leitura agendada e webhook |
@@ -27,6 +27,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `src/pagina.ts` | Extrai posts do HTML (funções puras) |
 | `src/oferta.ts` | Filtro: produto, preço, cupom e ressalvas (funções puras) |
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
+| `scripts/instalar.mjs` | Instalação guiada do zero (`npm run instalar`) |
 | `scripts/configurar-telegram.mjs` | Grava os secrets e registra o webhook |
 | `scripts/perfil-telegram.mjs` | Foto (`assets/perfil.svg`), descrições e menu do bot |
 | `scripts/preencher-historico.ts` | Gera o SQL dos últimos 7 dias, para rodar no PC |
@@ -64,6 +65,8 @@ O repositório é **público**.
 - Mensagens do bot sem emojis: a hierarquia vem de negrito, linhas curtas e botões.
 - Valores em centavos (inteiro), nunca ponto flutuante.
 - O extrator de preço é função pura, testada com posts reais de `docs/canais.md`.
+- Mudou um comando ou passo de instalação? Atualize o `README.md` e o
+  `scripts/instalar.mjs` no mesmo commit.
 - Mudou uma decisão? Atualize `docs/arquitetura.md` no mesmo commit.
 
 ## Comandos

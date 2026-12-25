@@ -78,22 +78,16 @@ Conferidos em 25/12/2026 na documentação de
 
 Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antigos.
 
-## Teste no Cloudflare
+## Instalação
 
-1. `npx wrangler login`
-2. `npx wrangler d1 create bot-promocoes --binding DB --update-config`
-3. `npm run db:remoto`
-4. `npm run deploy`. Em conta nova, abra antes "Workers & Pages" no painel: isso
-   cria o subdomínio `workers.dev`, sem o qual o agendamento falha (erro 10063)
-5. `npm run logs`: conferir `outcome`, `cpuTime` e `falhas`. A primeira execução lê
-   páginas cheias (pior caso); as seguintes mostram o custo normal.
+`npm run instalar` faz tudo: token, login, banco, publicação, webhook, perfil e
+histórico inicial. Em conta nova, o agendamento só funciona depois de abrir
+"Workers & Pages" no painel, que cria o subdomínio `workers.dev` (erro 10063).
 
-## Ligar o Telegram
+O `database_id` de `wrangler.jsonc` é o do dono do repositório. Não é segredo, e
+o instalador troca pelo de quem instala.
 
-1. Criar o bot no @BotFather e mandar `/start` para ele
-2. Colocar `TELEGRAM_TOKEN=...` em `.dev.vars`
-3. `npm run db:remoto && npm run deploy`
-4. `node scripts/configurar-telegram.mjs <url-do-worker>`
+Para medir o gasto: `npm run logs` e conferir `outcome` e `cpuTime`.
 
 ## A validar
 

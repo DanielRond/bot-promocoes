@@ -1,55 +1,106 @@
+<p align="center"><img src="assets/perfil.svg" width="140" alt="Etiqueta de preço sorridente com um sino"></p>
+
 # bot-promocoes
 
-Bot do Telegram que monitora canais públicos de promoção e avisa quando um
-produto aparece dentro do preço desejado, já considerando cupons.
+Bot do Telegram que acompanha canais de promoção e avisa você quando um produto
+aparece no preço que você quer pagar, com cupom e link.
 
-Exemplo: Galaxy A36 por no máximo R$ 1.100.
+Você diz `galaxy a36` até `1100`, e ele manda:
 
-**Status:** funcionando. Lê 13 canais, filtra, avisa e aceita comandos.
+> **Galaxy A36**<br>
+> **R$ 998,00** no Pix<br>
+> R$ 102,00 abaixo do seu limite<br>
+> **Menor preço já registrado** (antes: R$ 1.049,00, em 10/11/2026)
+>
+> Cupom: `EXEMPLO10`<br>
+> Canal: @pelandobr
+>
+> [ Ver oferta ] [ Copiar cupom ]
 
-## Plano
+- **Grátis:** roda no plano gratuito do Cloudflare, sem cartão.
+- **Sem computador ligado:** depois de instalado, funciona sozinho.
+- **Só seu:** cada pessoa instala o próprio bot, e ele só responde ao dono.
 
-- **Custo:** zero, sem depender de um PC ligado.
-- **Hospedagem:** Cloudflare Workers (plano grátis), código no GitHub.
-- **Fonte:** páginas públicas dos canais (`https://t.me/s/<canal>`), sem login.
-- **Frequência:** a cada 5 minutos.
+## Instalar
 
-### Fluxo
+Você precisa de uma conta no Telegram, uma no
+[Cloudflare](https://dash.cloudflare.com/sign-up) (plano Free) e do
+[Node.js](https://nodejs.org) 22.19 ou mais novo.
 
-1. Abrir as páginas dos canais escolhidos.
-2. Separar os posts ainda não vistos.
-3. Filtrar por produto e preço, ignorando acessórios e usados.
-4. Enviar preço, cupom e link no privado do Telegram.
+```bash
+git clone https://github.com/DanielRond/bot-promocoes.git
+cd bot-promocoes
+npm install
+npm run instalar
+```
 
-### Comandos
+O instalador explica cada passo e faz o resto. Você só vai:
 
-- `/buscar galaxy a36 1100`
-- `/listar`
-- `/buscar iphone 15 -pro 3500` (ignora posts com "pro")
-- `/remover 1`
-- `/precos 1`
-- `/status`
-- `/canais`, `/adicionarcanal`, `/removercanal`
+1. Criar o bot no [@BotFather](https://t.me/BotFather) com `/newbot` e colar o
+   token que ele der.
+2. Entrar no Cloudflare pelo navegador que se abre.
+3. Mandar `/start` para o seu bot.
 
-### Limitações
+Sem Git? Use **Code > Download ZIP** no alto desta página, extraia e rode os
+dois últimos comandos dentro da pasta. Se a instalação parar no meio, rode
+`npm run instalar` de novo.
 
-- Só lê canais públicos com a página web liberada.
-- Não garante que o cupom ainda esteja válido.
-- Preços ambíguos (parcela, Pix, cashback) devem ser sinalizados no aviso.
+> **O token é uma senha.** Quem o tiver controla o seu bot. Ele fica só no seu
+> computador, em `.dev.vars` (que o Git ignora), e nos segredos do Cloudflare.
 
-## Próximos passos
+## Usar
 
-- [x] Testar canais e listar os melhores ([docs/canais.md](docs/canais.md))
-- [x] Definir os canais (13 em uso)
-- [x] Ler os canais localmente
-- [x] Testar a leitura a partir do Cloudflare
-- [x] Filtrar por produto e preço
-- [x] Criar o bot no BotFather
-- [x] Implementar avisos e comandos
-- [x] Ligar o bot ao Telegram
+Toque em `/buscar` e responda às perguntas, ou mande tudo de uma vez.
 
-## Documentação
+| Comando | O que faz |
+|---|---|
+| `/buscar galaxy a36 1100` | Acompanha um produto até um preço; repetir muda o preço |
+| `/buscar iphone 15 -pro 3500` | O mesmo, ignorando posts com "pro" no título |
+| `/listar` | Mostra os produtos acompanhados |
+| `/precos 1` | Menor preço e preço típico de um produto |
+| `/remover 1` | Para de acompanhar |
+| `/canais` | Mostra os canais lidos |
+| `/adicionarcanal`, `/removercanal` | Mudam essa lista |
+| `/status` | Diz se está tudo funcionando |
+| `/exemplo` | Mostra como é um aviso |
+| `/ajuda` | Explica os comandos |
 
-- [Arquitetura e limites](docs/arquitetura.md)
-- [Canais testados](docs/canais.md)
-- [Guia para agentes de IA](AGENTS.md)
+O bot já vem com 13 canais. Todas as palavras da busca precisam estar no post:
+`fone` pega qualquer um, e `fone jbl tune 520`, só esse modelo.
+
+## Se algo der errado
+
+| Problema | O que fazer |
+|---|---|
+| Não responde a nada | Rode `npm run instalar` de novo |
+| `/status` diz que as leituras estão paradas | Logo após instalar, espere 15 minutos |
+| Nenhum aviso | Veja em `/precos` se o seu limite é realista |
+| Um canal não é aceito | Só servem canais públicos; grupos e links com `+` não |
+| O instalador reclama de mais de uma conta | Defina `CLOUDFLARE_ACCOUNT_ID` com o ID da conta certa |
+
+## Limites
+
+- Até 20 produtos e 20 canais, para caber no plano gratuito.
+- O aviso leva uns 5 minutos depois do post, e o cupom pode já ter acabado.
+- O bot lê o que os canais publicam, não os preços das lojas.
+- Ele depende das páginas públicas do Telegram, que podem mudar.
+
+## Atualizar ou remover
+
+```bash
+git stash && git pull && git stash pop   # guarda e devolve a sua configuração
+npm install && npm run db:remoto && npm run deploy
+```
+
+Para remover, rode `npx wrangler delete` e `npx wrangler d1 delete bot-promocoes`.
+O segundo apaga os seus produtos e o histórico. Depois, apague o bot no
+@BotFather com `/deletebot`.
+
+## Personalizar e desenvolver
+
+- **Foto, descrição e menu:** edite `assets/perfil.svg` e
+  `scripts/perfil-telegram.mjs`, e rode `node scripts/perfil-telegram.mjs`.
+- **Testes:** `npm test` e `npm run tipos`.
+- **Como funciona por dentro:** [arquitetura](docs/arquitetura.md) e
+  [canais testados](docs/canais.md).
+- **Com um agente de IA:** ele deve começar pelo [AGENTS.md](AGENTS.md).
