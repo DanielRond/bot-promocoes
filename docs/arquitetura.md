@@ -80,5 +80,6 @@ Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antig
 
 ## A validar
 
-- [ ] `t.me/s/` responde a partir do Cloudflare (só foi testado de um PC)
-- [ ] O processamento cabe em 10 ms com todos os canais
+- [x] `t.me/s/` responde a partir do Cloudflare (25/12/2026)
+- [ ] O processamento cabe em 10 ms com 13 canais. Com 7: 23 ms na primeira
+      leitura (páginas cheias, tolerado) e 4 ms sem posts novos

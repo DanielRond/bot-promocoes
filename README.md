@@ -5,8 +5,7 @@ produto aparece dentro do preço desejado, já considerando cupons.
 
 Exemplo: Galaxy A36 por no máximo R$ 1.100.
 
-**Status:** em desenvolvimento. Lê os canais, filtra, avisa e aceita comandos; falta
-ligar ao Telegram.
+**Status:** funcionando. Lê 13 canais, filtra, avisa e aceita comandos.
 
 ## Plano
 
@@ -38,13 +37,13 @@ ligar ao Telegram.
 ## Próximos passos
 
 - [x] Testar canais e listar os melhores ([docs/canais.md](docs/canais.md))
-- [x] Definir os 7 canais iniciais
+- [x] Definir os canais (13 em uso)
 - [x] Ler os canais localmente
-- [ ] Testar a leitura a partir do Cloudflare
+- [x] Testar a leitura a partir do Cloudflare
 - [x] Filtrar por produto e preço
-- [ ] Criar o bot no BotFather
+- [x] Criar o bot no BotFather
 - [x] Implementar avisos e comandos
-- [ ] Ligar o bot ao Telegram
+- [x] Ligar o bot ao Telegram
 
 ## Documentação
 

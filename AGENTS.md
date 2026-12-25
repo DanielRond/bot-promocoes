@@ -3,10 +3,8 @@
 Bot do Telegram que lê canais públicos de promoção e avisa o dono, no privado,
 quando um produto aparece até o preço desejado. Uso pessoal, um único usuário.
 
-**Estado atual:** o Worker lê os canais a cada 5 min filtra ofertas,
-avisa no Telegram e aceita comandos. Os avisos e comandos estão testados só
-localmente: falta criar o bot e publicar.
-Atualize esta linha quando isso mudar.
+**Estado atual:** em produção no Cloudflare. Lê os canais a cada 5 min, filtra
+ofertas, avisa no Telegram e aceita comandos.
 
 ## Onde está cada coisa
 

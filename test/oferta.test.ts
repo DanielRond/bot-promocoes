@@ -29,6 +29,8 @@ test("formatos de preço vistos nos canais", () => {
   assert.equal(preco("Galaxy A36\n💲 Valor: R$1.279,91 no PIX"), 127991);
   assert.equal(preco("Galaxy A36\nDe R$ 2538\nPor R$ 1279"), 127900);
   assert.equal(preco("Galaxy A36\n📉 37% OFF\nDe R$ 2.212,86\nR$ 1.231,52 no Pix"), 123152);
+  assert.equal(preco("Galaxy A36 5G, 128GB\n🎟 Cupom: ZB9MELI\npor 1.074 no pix"), 107400);
+  assert.equal(preco("CORRE GALAXY A36 POR 1.000 CONTO\nR$ 1.044 no Pix"), 104400);
   assert.equal(preco("Galaxy A36 por R$ 1.453,51\nDe R$ 2.278,43"), 145351);
 });
 
@@ -82,4 +84,12 @@ test("palavra com - exclui variações do modelo", () => {
 test("acessório e usado valem quando são o que se busca", () => {
   assert.equal(acharOferta("Capinha Galaxy A36\nR$ 29,90", { termo: "capinha a36", maximo: 4000 })?.preco, 2990);
   assert.equal(acharOferta("iPhone 13 Usado\nR$ 1.999", { termo: "iphone 13 usado", maximo: 200000 })?.preco, 199900);
+});
+
+test("dois preços válidos: fica o menor; oferta encerrada é ignorada", () => {
+  const texto = "👉 [MELI+] Samsung Galaxy A36 5G\n🥶 R$ 1.069,00 - À vista\n🥶 R$ 1.215,56 - Parcelado em 10x\n🎯 Cupom: MELIEBG";
+  const oferta = acharOferta(texto, A36);
+  assert.equal(oferta?.preco, 106900);
+  assert.equal(oferta?.ressalvas.length, 1);
+  assert.equal(acharOferta(texto + "\n⛔ ENCERRADA ⛔", A36), null);
 });

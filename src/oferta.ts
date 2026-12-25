@@ -18,7 +18,8 @@ export interface Oferta {
   ressalvas: string[];
 }
 
-const PRECO = /R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?!\d)/gi;
+// Sem "R$", só vale no formato "por 1.074 no pix".
+const PRECO = /(?:R\$\s*|\bpor\s+(?=[\d.,]+\s+(?:no|via)\s+pix\b))(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?!\d)/gi;
 // Valores que não são o preço final: preço antigo, parcela, desconto, mínimo de compra.
 const ANTES_INVALIDO = /(?:\bde|\bera|\d+\s*x|acima de|economize|desconto|cashback|frete)\s*:?\s*$/i;
 const DEPOIS_INVALIDO = /^\s*(?:off\b|de (?:desconto|cashback|volta))/i;
@@ -27,6 +28,7 @@ const A_PARTIR = /a partir de\s*:?\s*$/i;
 const COMPARACAO = /(?:frente ao?|comparad[oa] ao?|(?:do )?que o|melhor que|\bvs\.?)\s*(?:samsung\s*)?(?:galaxy\s*)?$/;
 const ACESSORIO = /\b(?:capa|capinha|case|pelicula|suporte|carregador|cabo|compativel)\b/;
 const NAO_NOVO = /\b(?:usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|refurbished)\b/;
+const ENCERRADA = /\bencerrad[oa]\b/;
 const RESTRITO = /\bmeli\s*\+|\bexclusiv[oa]\b.*\b(?:prime|clientes?|assinantes?|app)\b|primeira compra|\bcupom (?:visa|master(?:card)?|elo)\b/;
 
 /** Abaixo desta fração do máximo, o preço provavelmente é erro de digitação ou acessório. */
@@ -79,6 +81,7 @@ export function acharOferta(texto: string, busca: Busca): Oferta | null {
   const partes = termo.split(/\s+/).filter(Boolean);
   const palavras = partes.filter((p) => !p.startsWith("-"));
   const proibidas = partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => p.slice(1));
+  if (ENCERRADA.test(normalizar(texto))) return null;
   const linhas = texto.split("\n").filter((l) => l.trim());
 
   for (let i = 0; i < linhas.length; i++) {
