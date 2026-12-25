@@ -13,8 +13,8 @@ Código completo da primeira versão. O que falta confirmar está em "A validar"
 
 ## Fluxos
 
-**Agendado:** dois agendamentos, cada um a cada 5 min e com metade dos canais,
-para caber na CPU. Para cada canal, buscar os posts novos → extrair
+**Agendado:** quatro agendamentos, cada um a cada 5 min e com um quarto dos
+canais, para caber na CPU (`src/grupos.ts`). Para cada canal, buscar os posts novos → extrair
 preço e cupom → comparar com as buscas → avisar → gravar o último post lido.
 
 **Webhook:** recebe os comandos. Sem argumentos, o bot pergunta o que falta e
@@ -51,8 +51,9 @@ Conferidos em 25/12/2026 na documentação de
 
 - Guardar o ID do último post e pedir `t.me/s/<canal>?after=<id>`. Em teste, a
   página caiu para cerca de 19 KB sem posts novos e 34 KB com três.
-- Dividir os canais entre execuções: com 13 de uma vez foram 7 ms e só 2 posts
-  novos. O máximo é de 20 canais, 10 por execução.
+- Dividir os canais entre execuções. Com 2 grupos, o de 7 canais gastou de 5 a
+  15 ms; por isso são 4. O máximo é de 20 canais, 5 por execução. O plano grátis
+  permite 5 agendamentos por conta.
 
 - O filtro prepara cada post uma vez e descarta cedo os que não citam o produto.
   Antes disso, 30 posts x 20 buscas gastavam uns 21 ms no PC; depois, 1,5 ms.

@@ -21,6 +21,7 @@ ofertas, avisa no Telegram e aceita comandos.
 | `src/falhas.ts` | Avisa quando um canal para de abrir e quando volta |
 | `src/avisos.ts` | Monta e envia avisos, sem repetir |
 | `src/telegram.ts`, `src/dinheiro.ts` | Envio de mensagens e formato de preço |
+| `src/grupos.ts` | Divide os canais entre os agendamentos |
 | `src/leitura.ts` | Baixa a página de um canal |
 | `src/pagina.ts` | Extrai posts do HTML (funções puras) |
 | `src/oferta.ts` | Filtro: produto, preço, cupom e ressalvas (funções puras) |

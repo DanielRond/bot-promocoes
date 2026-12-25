@@ -1,14 +1,12 @@
 import { avisar, type Achado } from "./avisos.ts";
 import { executar } from "./comandos.ts";
 import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
+import { doGrupo } from "./grupos.ts";
 import { guardarPosts, limparAntigos } from "./historico.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { lerOferta, type Busca } from "./oferta.ts";
 import { confiavel, guardarPrecos, type Preco } from "./precos.ts";
 import { enviar, type Mensagem } from "./telegram.ts";
-
-/** Igual ao primeiro agendamento de wrangler.jsonc. */
-const CRON_GRUPO_0 = "*/5 * * * *";
 
 interface Env {
   DB: D1Database;
@@ -76,9 +74,7 @@ export default {
       env.DB.prepare("SELECT * FROM canais ORDER BY nome").all<Canal>(),
       env.DB.prepare("SELECT termo, maximo FROM buscas").all<Busca>(),
     ]);
-    // Dois agendamentos dividem os canais para caber no limite de CPU.
-    const grupo = evento.cron === CRON_GRUPO_0 ? 0 : 1;
-    const canais = todos.results.filter((_, i) => i % 2 === grupo);
+    const { grupo, itens: canais } = doGrupo(todos.results, evento.cron);
     // Cada canal grava o próprio avanço: se a CPU acabar no meio, o resto não se perde.
     const leituras = await Promise.all(canais.map((c) => processar(c, buscas.results, env)));
     const falhas = leituras.filter((l) => !l.ok).length;

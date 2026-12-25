@@ -6,8 +6,8 @@
   // Endereço usado só pelo webhook do Telegram; sem o segredo, responde 404.
   "workers_dev": true,
   "preview_urls": false,
-  // Cada agendamento lê metade dos canais (ver CRON_GRUPO_0 em src/index.ts).
-  "triggers": { "crons": ["*/5 * * * *", "2-59/5 * * * *"] },
+  // Cada agendamento lê um quarto dos canais (ver src/grupos.ts).
+  "triggers": { "crons": ["*/5 * * * *", "1-59/5 * * * *", "2-59/5 * * * *", "3-59/5 * * * *"] },
   "observability": { "enabled": true },
   "d1_databases": [
     {
