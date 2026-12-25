@@ -2,6 +2,7 @@
 // com posts reais. Formatos conhecidos em docs/canais.md.
 
 export interface Busca {
+  /** Palavras que o título precisa ter. Com "-" na frente, que não pode ter. */
   termo: string;
   /** Preço máximo em centavos. */
   maximo: number;
@@ -74,13 +75,17 @@ function acharCupom(texto: string): string | null {
 
 /** Oferta do produto até o preço máximo, ou null se o post não atende à busca. */
 export function acharOferta(texto: string, busca: Busca): Oferta | null {
-  const palavras = unificarMarca(normalizar(busca.termo)).split(/\s+/).filter(Boolean);
+  const termo = unificarMarca(normalizar(busca.termo));
+  const partes = termo.split(/\s+/).filter(Boolean);
+  const palavras = partes.filter((p) => !p.startsWith("-"));
+  const proibidas = partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => p.slice(1));
   const linhas = texto.split("\n").filter((l) => l.trim());
 
   for (let i = 0; i < linhas.length; i++) {
     const titulo = unificarMarca(normalizar(linhas[i]!));
     const pos = acharTermo(titulo, palavras);
     if (pos === -1 || COMPARACAO.test(titulo.slice(0, pos))) continue;
+    if (proibidas.some((p) => acharTermo(titulo, [p]) !== -1)) return null;
 
     // O preço é o da linha do produto ou o do primeiro grupo de linhas seguintes.
     let fim = i;
@@ -99,8 +104,11 @@ export function acharOferta(texto: string, busca: Busca): Oferta | null {
 
     const descricao = normalizar(linhas.slice(i, fim).join("\n") || linhas[i]!);
     const suspeito = menor.valor < busca.maximo * FRACAO_SUSPEITA;
-    if (NAO_NOVO.test(descricao)) return null;
-    if (ACESSORIO.test(titulo.slice(0, pos)) || (suspeito && ACESSORIO.test(descricao))) return null;
+    // Os descartes não valem para quem busca justamente um usado ou um acessório.
+    if (!NAO_NOVO.test(termo) && NAO_NOVO.test(descricao)) return null;
+    if (!ACESSORIO.test(termo)) {
+      if (ACESSORIO.test(titulo.slice(0, pos)) || (suspeito && ACESSORIO.test(descricao))) return null;
+    }
 
     const resto = linhas.slice(i).join("\n");
     const ressalvas = [];

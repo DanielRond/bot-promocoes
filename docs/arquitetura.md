@@ -1,6 +1,6 @@
 # Arquitetura
 
-Implementado: leitura agendada, filtro de ofertas e tabelas `canais` e `buscas`. O resto é proposta.
+Código completo da primeira versão. O que falta confirmar está em "A validar".
 
 ## Decisões
 
@@ -27,6 +27,8 @@ preço e cupom → comparar com as buscas → avisar → gravar o último post l
   produtos usados ou recondicionados.
 - Abaixo de 40% do máximo, o preço é suspeito: acessório é descartado e o resto
   passa com ressalva.
+- Palavra com `-` na busca exclui o post: `iphone 15 -pro`.
+- Quem busca um acessório ou um usado não sofre esses descartes.
 - "Samsung" e "Galaxy" se equivalem na busca.
 
 ## Limites do plano grátis
@@ -54,7 +56,8 @@ Conferidos em 25/12/2026 na documentação de
 
 - `buscas`: termo, preço máximo em centavos
 - `canais`: nome, ID do último post lido
-- `avisos`: chave da oferta, preço, data (evita avisos repetidos)
+- `avisos`: termo, preço e data. O mesmo produto e preço só é avisado de novo
+  após 24 h, mesmo que venha de outro canal
 
 Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antigos.
 
@@ -68,8 +71,14 @@ Na primeira leitura de um canal, só gravar o último ID, sem avisar posts antig
 5. `npm run logs`: conferir `outcome`, `cpuTime` e `falhas`. A primeira execução lê
    páginas cheias (pior caso); as seguintes mostram o custo normal.
 
+## Ligar o Telegram
+
+1. Criar o bot no @BotFather e mandar `/start` para ele
+2. Colocar `TELEGRAM_TOKEN=...` em `.dev.vars`
+3. `npm run db:remoto && npm run deploy`
+4. `node scripts/configurar-telegram.mjs <url-do-worker>`
+
 ## A validar
 
 - [ ] `t.me/s/` responde a partir do Cloudflare (só foi testado de um PC)
 - [ ] O processamento cabe em 10 ms com todos os canais
-- [ ] O que conta como oferta repetida: vários canais postam a mesma com links diferentes

@@ -5,7 +5,8 @@ produto aparece dentro do preço desejado, já considerando cupons.
 
 Exemplo: Galaxy A36 por no máximo R$ 1.100.
 
-**Status:** em desenvolvimento. Já lê os canais e filtra por preço; ainda não avisa.
+**Status:** em desenvolvimento. Lê os canais, filtra, avisa e aceita comandos; falta
+ligar ao Telegram.
 
 ## Plano
 
@@ -25,7 +26,8 @@ Exemplo: Galaxy A36 por no máximo R$ 1.100.
 
 - `/buscar galaxy a36 1100`
 - `/listar`
-- `/remover`
+- `/buscar iphone 15 -pro 3500` (ignora posts com "pro")
+- `/remover 1`
 
 ### Limitações
 
@@ -41,7 +43,8 @@ Exemplo: Galaxy A36 por no máximo R$ 1.100.
 - [ ] Testar a leitura a partir do Cloudflare
 - [x] Filtrar por produto e preço
 - [ ] Criar o bot no BotFather
-- [ ] Implementar a primeira versão
+- [x] Implementar avisos e comandos
+- [ ] Ligar o bot ao Telegram
 
 ## Documentação
 

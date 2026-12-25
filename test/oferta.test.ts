@@ -72,3 +72,14 @@ test("cupom na linha seguinte e texto que não é código", () => {
   assert.equal(acharOferta("Galaxy A36\nR$ 999 com cupom:\nMP1011", A36)?.cupom, "MP1011");
   assert.equal(acharOferta("CUPOM NOVO NA ÁREA\nGalaxy A36\nR$ 999", A36)?.cupom, null);
 });
+
+test("palavra com - exclui variações do modelo", () => {
+  const busca = { termo: "iphone 15 -pro -plus", maximo: 400000 };
+  assert.equal(acharOferta("iPhone 15 128GB\nR$ 3.499", busca)?.preco, 349900);
+  assert.equal(acharOferta("iPhone 15 Pro 128GB\nR$ 3.999", busca), null);
+});
+
+test("acessório e usado valem quando são o que se busca", () => {
+  assert.equal(acharOferta("Capinha Galaxy A36\nR$ 29,90", { termo: "capinha a36", maximo: 4000 })?.preco, 2990);
+  assert.equal(acharOferta("iPhone 13 Usado\nR$ 1.999", { termo: "iphone 13 usado", maximo: 200000 })?.preco, 199900);
+});

@@ -3,8 +3,9 @@
 Bot do Telegram que lê canais públicos de promoção e avisa o dono, no privado,
 quando um produto aparece até o preço desejado. Uso pessoal, um único usuário.
 
-**Estado atual:** o Worker lê os canais a cada 5 min e filtra ofertas por
-produto e preço, mas só registra no log. Faltam avisos e comandos do Telegram.
+**Estado atual:** o Worker lê os canais a cada 5 min filtra ofertas,
+avisa no Telegram e aceita comandos. Os avisos e comandos estão testados só
+localmente: falta criar o bot e publicar.
 Atualize esta linha quando isso mudar.
 
 ## Onde está cada coisa
@@ -14,11 +15,15 @@ Atualize esta linha quando isso mudar.
 | `README.md` | Visão geral e próximos passos |
 | `docs/arquitetura.md` | Decisões, limites da hospedagem e modelo de dados. Leia antes de implementar |
 | `docs/canais.md` | Canais testados e formatos reais de post. Leia antes de mexer no extrator de preço |
-| `src/index.ts` | Entrada do Worker (leitura agendada) |
+| `src/index.ts` | Entrada do Worker: leitura agendada e webhook |
+| `src/comandos.ts` | `/buscar`, `/listar` e `/remover` |
+| `src/avisos.ts` | Monta e envia avisos, sem repetir |
+| `src/telegram.ts`, `src/dinheiro.ts` | Envio de mensagens e formato de preço |
 | `src/leitura.ts` | Baixa a página de um canal |
 | `src/pagina.ts` | Extrai posts do HTML (funções puras) |
 | `src/oferta.ts` | Filtro: produto, preço, cupom e ressalvas (funções puras) |
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
+| `scripts/configurar-telegram.mjs` | Grava os secrets e registra o webhook |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
 | `.claude/skills/testar-canais/` | Passo a passo para avaliar um canal novo |
 
@@ -28,6 +33,8 @@ Atualize esta linha quando isso mudar.
 - **Sem PC ligado.** Tudo roda no Cloudflare Workers.
 - **Sem a conta pessoal do Telegram.** Só páginas públicas `t.me/s/<canal>`;
   nada de Telethon, MTProto ou arquivo de sessão.
+- **Produtos não são fixos.** Ficam na tabela `buscas` e mudam pelos comandos;
+  nunca coloque produto ou preço no código.
 - **Só o dono usa o bot.** Mensagens de outros IDs são ignoradas.
 
 ## Segurança
@@ -52,7 +59,7 @@ O repositório é **público**.
 ## Comandos
 
 ```bash
-npm test             # testes do leitor e do filtro
+npm test             # leitor, filtro e comandos
 npm run tipos        # checagem de tipos
 npm run db:local     # cria o banco local
 npm run dev          # Worker local; dispare em /cdn-cgi/handler/scheduled
