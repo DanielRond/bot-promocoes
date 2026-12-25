@@ -106,7 +106,9 @@ const achado = {
 test("monta o aviso só com o que existe", () => {
   const m = montarAviso(achado);
   assert.equal(m.html, "<b>Galaxy A36</b>\n<b>R$ 998,00</b>\nR$ 102,00 abaixo do seu limite\n\nCanal: @canal");
-  assert.deepEqual(m.botoes, [[{ text: "Abrir post no canal", url: "https://t.me/canal/1" }]]);
+  assert.deepEqual(m.botoes?.[0], [{ text: "Abrir post no canal", url: "https://t.me/canal/1" }]);
+  assert.deepEqual(m.botoes?.[1]?.map((b) => b.text), ["Já comprei", "Mudar preço"]);
+  assert.ok(m.botoes?.[1]?.every((b) => Buffer.byteLength(b.callback_data!) <= 64));
 });
 
 test("aviso completo tem cupom, ressalva e botões", () => {

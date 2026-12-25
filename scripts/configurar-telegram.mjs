@@ -70,5 +70,5 @@ const r = spawnSync("npx", ["wrangler", "secret", "bulk"], {
 });
 if (r.status !== 0) sair("Não consegui gravar os secrets no Cloudflare.");
 
-await api("setWebhook", { url, secret_token: segredo, allowed_updates: ["message"], drop_pending_updates: true });
+await api("setWebhook", { url, secret_token: segredo, allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
 console.log(`Pronto! Mande /listar para @${bot.username}. Para foto e menu: node scripts/perfil-telegram.mjs`);

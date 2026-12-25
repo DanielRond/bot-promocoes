@@ -5,6 +5,7 @@ const COMANDOS = [
   { command: "listar", description: "Ver os produtos acompanhados" },
   { command: "precos", description: "Ver menor preço e preço típico" },
   { command: "remover", description: "Parar de acompanhar um produto" },
+  { command: "resumo", description: "Ver os menores preços da semana" },
   { command: "canais", description: "Ver os canais que eu leio" },
   { command: "adicionarcanal", description: "Ler um canal novo" },
   { command: "removercanal", description: "Parar de ler um canal" },

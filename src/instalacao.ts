@@ -8,6 +8,7 @@
  * Com DONO_ID nos secrets (instalação pelo PC), nada disto fica ativo.
  */
 import { aplicarPerfil } from "./perfil.ts";
+import { ATUALIZACOES } from "./webhook.ts";
 import { escapar } from "./telegram.ts";
 
 const CODIGO_EXPIRA_S = 3600;
@@ -129,7 +130,7 @@ async function ligar(req: Request, token: string, db: D1Database): Promise<Respo
   const ligado = await api(token, "setWebhook", {
     url: `${new URL(req.url).origin}/`,
     secret_token: await segredoDoToken(token),
-    allowed_updates: ["message"],
+    allowed_updates: ATUALIZACOES,
     drop_pending_updates: true,
   });
   if (!ligado) return formulario("O Telegram não aceitou a ligação. Tente de novo em um minuto.");

@@ -88,6 +88,14 @@ export function compararComMenor(preco: number, menor: MenorAnterior | null): st
     : `Igual ao menor preço já registrado, de ${dataBr(menor.em)}`;
 }
 
+/** Avisa quando o preço pedido está longe do que os canais anunciam. */
+export function sugerirPreco(busca: Busca, precos: number[]): string | null {
+  if (precos.length < MINIMO_PARA_COMPARAR || precos.some((p) => naFaixa(p, busca))) return null;
+  const tipico = [...precos].sort((a, b) => a - b)[Math.floor((precos.length - 1) / 2)]!;
+  if (busca.maximo >= tipico * 0.7) return null;
+  return `O preço típico é <b>${formatarPreco(tipico)}</b>. Com ${formatarPreco(busca.maximo)}, talvez nunca apareça.`;
+}
+
 /** Resumo do produto pelo número da lista ou nome; null se não for acompanhado. */
 export async function consultarPrecos(alvo: string, db: D1Database): Promise<string | null> {
   const busca = await db

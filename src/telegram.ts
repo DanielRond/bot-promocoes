@@ -2,6 +2,8 @@ export interface Botao {
   text: string;
   url?: string;
   copy_text?: { text: string };
+  /** Tratado em src/botoes.ts. Até 64 bytes. */
+  callback_data?: string;
   style?: "primary" | "success" | "danger";
 }
 
@@ -30,6 +32,16 @@ function chamar(token: string, corpo: object): Promise<Response> {
     body: JSON.stringify(corpo),
     signal: AbortSignal.timeout(10_000),
   });
+}
+
+/** Tira o "carregando" do botão. Se falhar, só o efeito visual se perde. */
+export async function confirmarToque(token: string, id: string): Promise<void> {
+  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ callback_query_id: id }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch((e) => console.warn("Toque não confirmado:", e));
 }
 
 export async function enviar(token: string, chat: string, m: Mensagem): Promise<void> {

@@ -27,6 +27,16 @@ const A_PARTIR = /a partir de\s*:?\s*$/i;
 
 const COMPARACAO = /(?:frente ao?|comparad[oa] ao?|(?:do )?que o|melhor que|\bvs\.?)\s*(?:samsung\s*)?(?:galaxy\s*)?$/;
 const ACESSORIO = /\b(?:capa|capinha|case|pelicula|suporte|carregador|cabo|compativel)\b/;
+// Produtos que costumam citar outro: "Mochila Notebook 16", "Controle Xbox / PC / iPhone".
+const PERIFERICO =
+  /\b(?:mochila|bolsa|adaptador|luminaria|light ?bar|power ?bank|hub|dock|controle|controlador|gamepad|joystick|caixa de som|memoria ram)\b/;
+// "Adaptador para computador e notebook", "casa nova pro seu iphone". Não vale
+// "para quem busca", "para jogar" nem "para desktop"; "pro" sozinho costuma ser modelo (iPhone 17 Pro).
+const PARA_O_PRODUTO =
+  /(?:\b(?:para|pra)|\bpro (?:seu|teu)|\bp\/)\s+(?!(?:quem|que|desktop|jogos?|casa|cozinha|uso)\b|\w+[aei]r\b)(?:[^\s:.!?\p{Extended_Pictographic}]+\s+){0,8}$/u;
+// A manchete cita o produto e a linha seguinte diz o que é: "CABE NOTEBOOK E TUDO" / "Mochila 20L".
+const LINHA_DE_ACESSORIO =
+  /^[^a-z0-9]*(?:(?:kit|mini|super)\s+)?(?:mochila|bolsa|adaptador|luminaria|light ?bar|power ?bank|hub usb|controle(?! remoto| de)|gamepad|caixa de som|capa(?! dura| comum)|capinha|case|pelicula|carregador|cabo)\b/m;
 const NAO_NOVO = /\b(?:usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|refurbished)\b/;
 const ENCERRADA = /\bencerrad[oa]\b/;
 const RESTRITO = /\bmeli\s*\+|\bexclusiv[oa]\b.*\b(?:prime|clientes?|assinantes?|app)\b|primeira compra|\bcupom (?:visa|master(?:card)?|elo)\b/;
@@ -89,18 +99,20 @@ function prepararPost(texto: string): PostPreparado {
   return (ultimo = { texto, normalizado, unificado, linhas, titulos: unificado.split("\n") });
 }
 
-/** Posição da última palavra encontrada (em geral, o modelo) se todas estiverem na linha; senão, -1. */
-function acharTermo(linha: string, palavras: string[]): number {
-  let posicao = -1;
+/** Posições da primeira e da última palavra (em geral, o modelo), se todas estiverem na linha. */
+function acharTermo(linha: string, palavras: string[]): { inicio: number; fim: number } | null {
+  let inicio = Infinity;
+  let fim = -1;
   for (const p of palavras) {
     let i = linha.indexOf(p);
     while (i !== -1 && (/[a-z0-9]/.test(linha[i - 1] ?? "") || /[a-z0-9]/.test(linha[i + p.length] ?? ""))) {
       i = linha.indexOf(p, i + 1);
     }
-    if (i === -1) return -1;
-    posicao = Math.max(posicao, i);
+    if (i === -1) return null;
+    inicio = Math.min(inicio, i);
+    fim = Math.max(fim, i);
   }
-  return posicao;
+  return { inicio, fim };
 }
 
 function precosDaLinha(linha: string): { valor: number; aPartir: boolean }[] {
@@ -138,8 +150,8 @@ export function lerOferta(texto: string, busca: Busca): Oferta | null {
   for (let i = 0; i < linhas.length; i++) {
     const titulo = titulos[i]!;
     const pos = acharTermo(titulo, palavras);
-    if (pos === -1 || COMPARACAO.test(titulo.slice(0, pos))) continue;
-    if (proibidas.some((p) => acharTermo(titulo, [p]) !== -1)) return null;
+    if (!pos || COMPARACAO.test(titulo.slice(0, pos.fim))) continue;
+    if (proibidas.some((p) => acharTermo(titulo, [p]))) return null;
 
     // O preço é o da linha do produto ou o do primeiro grupo de linhas seguintes.
     let fim = i;
@@ -160,8 +172,11 @@ export function lerOferta(texto: string, busca: Busca): Oferta | null {
     const suspeito = menor.valor < Math.min(busca.maximo * FRACAO_SUSPEITA, busca.minimo || Infinity);
     // Os descartes não valem para quem busca justamente um usado ou um acessório.
     if (!NAO_NOVO.test(termo) && NAO_NOVO.test(descricao)) return null;
-    if (!ACESSORIO.test(termo)) {
-      if (ACESSORIO.test(titulo.slice(0, pos)) || (suspeito && ACESSORIO.test(descricao))) return null;
+    if (!ACESSORIO.test(termo) && !PERIFERICO.test(termo)) {
+      const antes = titulo.slice(0, pos.inicio);
+      if (ACESSORIO.test(titulo.slice(0, pos.fim)) || PERIFERICO.test(antes) || PARA_O_PRODUTO.test(antes)) return null;
+      if (LINHA_DE_ACESSORIO.test(normalizar(linhas.slice(i + 1, fim).join("\n")))) return null;
+      if (suspeito && ACESSORIO.test(descricao)) return null;
     }
 
     const resto = linhas.slice(i).join("\n");

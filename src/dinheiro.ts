@@ -58,4 +58,8 @@ export function separarFaixa(texto: string): { resto: string; faixa: Faixa } | n
 export const descreverFaixa = (f: Faixa) =>
   f.minimo ? `de ${formatarPreco(f.minimo)} a ${formatarPreco(f.maximo)}` : `até ${formatarPreco(f.maximo)}`;
 
+/** Comando que refaz a busca, sem deixar dúvida sobre o que é nome e o que é preço. */
+export const comandoPara = (termo: string, f: Faixa) =>
+  `/buscar ${termo} ${f.minimo ? `${formatarPreco(f.minimo)} a ` : ""}${formatarPreco(f.maximo)}`;
+
 export const naFaixa = (preco: number, f: Faixa) => preco >= (f.minimo ?? 0) && preco <= f.maximo;

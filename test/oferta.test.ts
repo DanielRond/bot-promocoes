@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acharOferta } from "../src/oferta.ts";
+import { acharOferta, lerOferta } from "../src/oferta.ts";
 
 const A36 = { termo: "galaxy a36", maximo: 110000 };
 const semLimite = { ...A36, maximo: 1_000_000 };
@@ -109,4 +109,28 @@ test("preço mínimo", () => {
   assert.equal(acharOferta("Galaxy A36\nR$ 900", faixa)?.preco, 90000);
   // Um mínimo baixo mostra que preço baixo é esperado: sem ressalva.
   assert.deepEqual(acharOferta("Whey\nR$ 30", { termo: "whey", minimo: 2000, maximo: 10000 })?.ressalvas, []);
+});
+
+test("descarta o que só é feito para o produto", () => {
+  const notebook = { termo: "notebook", maximo: 100 };
+  for (const t of [
+    "Adaptador Wi-Fi Davely para Computador e Notebook USB 3.0\nR$ 31",
+    "📣 Light Bar Monitor, Led, Luminária, Notebook\nR$ 15 + 630 moedas no App",
+    "Mochila 20L Notebook 16 USB Impermeável\nDe R$ 98 por R$ 44",
+    "CASA NOVA PRO SEU NOTEBOOK\nMochila Viagem Executiva\nDe R$ 216 por R$ 65",
+    "CABE NOTEBOOK E O RESTO DA VIDA\n🎒 Mochila Impermeável\nR$ 39",
+  ]) assert.equal(lerOferta(t, notebook), null, t);
+  assert.equal(lerOferta("Volante Logitech G920 para Xbox Series X|S, Xbox One e PC\nR$ 1388", { termo: "xbox", maximo: 1 }), null);
+});
+
+test("não confunde nome e descrição com acessório", () => {
+  const le = (termo: string, texto: string) => lerOferta(texto, { termo, maximo: 1 })?.preco;
+  assert.equal(le("iphone 17 pro 256gb", "iPhone 17 Pro 256GB\nR$ 8.341"), 834100);
+  assert.equal(le("notebook 16gb", "Notebook Lenovo Memória RAM 16GB\nR$ 3.349"), 334900);
+  assert.equal(le("notebook", "Lenovo cai 36% para quem busca notebook bom e barato\nR$ 2.965"), 296500);
+  assert.equal(le("notebook", "NOTEBOOK ROSÉ PRA TRABALHAR COM ESTILO\nNotebook Positivo\nR$ 1.739"), 173900);
+  // Quem procura o acessório continua recebendo.
+  assert.equal(le("mochila notebook", "Mochila Notebook Viagem\nR$ 39"), 3900);
+  assert.equal(le("controle ps5", "Controle PS5 DualSense\nR$ 313"), 31300);
+  assert.equal(le("caixa de som", "Caixa de Som Gamer para PC e Notebook\nR$ 36"), 3600);
 });

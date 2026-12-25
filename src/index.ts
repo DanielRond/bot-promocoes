@@ -1,15 +1,19 @@
 import { avisar, type Achado } from "./avisos.ts";
+import { tocar } from "./botoes.ts";
 import { executar } from "./comandos.ts";
+import { lerConfig } from "./config.ts";
 import { naFaixa } from "./dinheiro.ts";
 import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
-import { doGrupo } from "./grupos.ts";
+import { CRONS, doGrupo } from "./grupos.ts";
 import { guardarPosts, limparAntigos } from "./historico.ts";
 import { BOAS_VINDAS, lerDono, paginaDeInstalacao, reivindicar, segredoDoToken } from "./instalacao.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
 import { lerOferta, type Busca } from "./oferta.ts";
 import { confiavel, guardarPrecos, type Preco } from "./precos.ts";
+import { enviarResumo, horaDoResumo } from "./resumo.ts";
 import { registrarLeitura } from "./status.ts";
-import { enviar, type Mensagem } from "./telegram.ts";
+import { confirmarToque, enviar, type Mensagem } from "./telegram.ts";
+import { atualizarWebhook } from "./webhook.ts";
 
 interface Env {
   DB: D1Database;
@@ -59,6 +63,7 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
 }
 
 interface Atualizacao {
+  callback_query?: { id: string; data?: string; from: { id: number } };
   message?: { text?: string; from?: { id: number }; chat: { id: number; type: string } };
 }
 
@@ -74,7 +79,23 @@ async function tratarFalhas(canais: Canal[], leituras: { ok: boolean }[], env: E
 
 export default {
   async scheduled(evento, ambiente) {
-    const env: Env = { ...ambiente, DONO_ID: ambiente.DONO_ID ?? (await lerDono(ambiente.DB)) };
+    const config = await lerConfig(ambiente.DB);
+    const env: Env = { ...ambiente, DONO_ID: ambiente.DONO_ID ?? config.get("dono") };
+    const { TELEGRAM_TOKEN: token, DONO_ID: dono } = env;
+    if (token && dono) {
+      try {
+        await atualizarWebhook(config, token, env.WEBHOOK_SEGREDO ?? (await segredoDoToken(token)), env.DB);
+        const agora = Math.floor(Date.now() / 1000);
+        if (evento.cron === CRONS[0] && horaDoResumo(agora, config)) {
+          // No lugar de uma leitura, para não somar CPU. Os canais são lidos 5 min depois.
+          await enviarResumo(agora, env.DB, token, dono);
+          return;
+        }
+      } catch (e) {
+        // Nada disto pode impedir a leitura dos canais.
+        console.error("Falha antes da leitura:", e);
+      }
+    }
     const [todos, buscas] = await Promise.all([
       env.DB.prepare("SELECT * FROM canais ORDER BY nome").all<Canal>(),
       env.DB.prepare("SELECT termo, minimo, maximo FROM buscas").all<Busca>(),
@@ -106,7 +127,20 @@ export default {
       return new Response(null, { status: 404 });
     }
 
-    const { message: m } = await req.json<Atualizacao>();
+    const { message: m, callback_query: toque } = await req.json<Atualizacao>();
+    if (toque) {
+      const dono = env.DONO_ID ?? (await lerDono(env.DB));
+      if (String(toque.from.id) !== dono) return new Response("ok");
+      const [resposta] = await Promise.all([
+        tocar(toque.data ?? "", env.DB).catch((e): Mensagem => {
+          console.error(e);
+          return { html: "Algo deu errado. Tente de novo daqui a pouco." };
+        }),
+        confirmarToque(token, toque.id),
+      ]);
+      await enviar(token, dono, resposta);
+      return new Response("ok");
+    }
     if (!m?.text || !m.from || m.chat.type !== "private") return new Response("ok");
     if (!env.DONO_ID && (await reivindicar(m.text, m.from.id, env.DB))) {
       await enviar(token, String(m.from.id), { html: BOAS_VINDAS });

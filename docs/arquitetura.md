@@ -21,6 +21,13 @@ preço e cupom → comparar com as buscas → avisar → gravar o último post l
 guarda o passo em `conversa` por até 1 h. Valida o cabeçalho
 `X-Telegram-Bot-Api-Secret-Token` e o ID do dono antes de qualquer ação.
 
+**Resumo:** domingo, a partir das 10h, o primeiro agendamento envia o resumo no
+lugar de uma leitura, para não somar CPU nem gastar o quinto agendamento.
+
+**Botões:** identificam o produto por um hash do termo, não pelo id, que pode ser
+reaproveitado. O webhook precisa pedir `callback_query`; instalações antigas são
+atualizadas sozinhas na leitura seguinte (`src/webhook.ts`).
+
 ## Regras do filtro
 
 - O produto precisa aparecer **antes** do preço. Anúncios do A37 dizem "poucas
@@ -29,6 +36,9 @@ guarda o passo em `conversa` por até 1 h. Valida o cabeçalho
   produtos usados ou recondicionados.
 - Abaixo de 40% do máximo, o preço é suspeito: acessório é descartado e o resto
   passa com ressalva.
+- Feito **para** o produto não é o produto: "Adaptador para notebook", "Mochila
+  Notebook" e a manchete "CABE NOTEBOOK" seguida de "Mochila" são descartados. Em
+  6.406 posts, "notebook" foi de 65 para 47 resultados, sem perder nenhum notebook
 - Palavra com `-` na busca exclui o post: `iphone 15 -pro`.
 - Quem busca um acessório ou um usado não sofre esses descartes.
 - "Samsung" e "Galaxy" se equivalem na busca.
@@ -67,7 +77,8 @@ Conferidos em 25/12/2026 na documentação de
   após 3 h de falha e quando o canal volta
 - `execucoes`: última leitura de cada grupo, para o `/status`. O histórico
   completo fica nos logs do Cloudflare
-- `config`: dono e código de ligação, só na instalação pelo navegador
+- `config`: dono e código de ligação (só na instalação pelo navegador), resumo
+  ligado ou não, último resumo e versão do registro do webhook
 - `conversa`: pergunta em aberto
 - `precos`: preço, data e canal de cada oferta dos produtos acompanhados. Não
   expira. Começa com os 7 dias de `posts`; para ir mais longe, use

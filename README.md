@@ -15,7 +15,8 @@ Você diz `galaxy a36` até `1100`, e ele manda:
 > Cupom: `EXEMPLO10`<br>
 > Canal: @pelandobr
 >
-> [ Ver oferta ] [ Copiar cupom ]
+> [ Ver oferta ] [ Copiar cupom ]<br>
+> [ Já comprei ] [ Mudar preço ]
 
 - **Grátis:** roda no plano gratuito do Cloudflare, sem cartão.
 - **Sem computador ligado:** depois de instalado, funciona sozinho.
@@ -77,6 +78,7 @@ mensagem puder ser lida de dois jeitos, ele pergunta qual você quis dizer.
 | `/buscar iphone 15 -pro 3500` | O mesmo, ignorando posts com "pro" no título |
 | `/listar` | Mostra os produtos acompanhados |
 | `/precos 1` | Menor preço e preço típico de um produto |
+| `/resumo` | Menores preços da semana; chega sozinho aos domingos, e dá para desligar |
 | `/remover 1` | Para de acompanhar |
 | `/canais` | Mostra os canais lidos |
 | `/adicionarcanal`, `/removercanal` | Mudam essa lista |

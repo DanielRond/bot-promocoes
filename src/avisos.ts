@@ -1,3 +1,4 @@
+import { botaoComprei, botaoMudarPreco } from "./botoes.ts";
 import { formatarPreco } from "./dinheiro.ts";
 import type { Oferta } from "./oferta.ts";
 import { compararComMenor, confiavel, menorAnterior, type MenorAnterior } from "./precos.ts";
@@ -44,12 +45,12 @@ export function montarAviso(a: Achado, menor: MenorAnterior | null = null): Mens
 
   return {
     html: linhas.filter((l) => typeof l === "string").join("\n"),
-    botoes: [principais, [{ text: "Abrir post no canal", url: a.post }]].filter((l) => l.length),
+    botoes: [principais, [{ text: "Abrir post no canal", url: a.post }], [botaoComprei(a.termo), botaoMudarPreco(a.termo)]].filter((l) => l.length),
     previa: a.post,
   };
 }
 
-export const AVISO_EXEMPLO = montarAviso({
+const exemplo = montarAviso({
   termo: "galaxy a36",
   maximo: 110000,
   preco: 99900,
@@ -61,6 +62,12 @@ export const AVISO_EXEMPLO = montarAviso({
   post: "https://t.me/pelandobr/106519",
   ressalvas: [],
 }, { preco: 104900, em: Date.UTC(2026, 10, 10, 15) / 1000 });
+
+/** Os botões do exemplo não podem mexer em um "galaxy a36" que a pessoa acompanhe de verdade. */
+export const AVISO_EXEMPLO: Mensagem = {
+  ...exemplo,
+  botoes: exemplo.botoes!.map((l) => l.map((b) => (b.callback_data ? { ...b, callback_data: "exemplo" } : b))),
+};
 
 /** Avisa o dono, a não ser que o mesmo produto e preço já tenham sido avisados em 24 h. */
 export async function avisar(a: Achado, db: D1Database, token: string, dono: string): Promise<boolean> {

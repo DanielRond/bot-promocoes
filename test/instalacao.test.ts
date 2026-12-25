@@ -41,7 +41,7 @@ async function criar(segredos: Record<string, string>, recusar: string[] = []) {
       const metodo = url.pathname.split("/").at(-1)!;
       chamadas.push({ metodo, corpo: await req.text() });
       const ok = !recusar.includes(metodo);
-      return Response.json({ ok, result: metodo === "getMe" ? { username: "meu_bot" } : true }, { status: ok ? 200 : 401 }) as any;
+      return Response.json({ ok, result: metodo === "getMe" ? { username: "meu_bot" } : metodo === "getWebhookInfo" ? { url: `${BASE}/` } : true }, { status: ok ? 200 : 401 }) as any;
     },
   }));
   abertos.push(mf);
@@ -60,8 +60,14 @@ async function criar(segredos: Record<string, string>, recusar: string[] = []) {
       headers: { "x-telegram-bot-api-secret-token": segredo },
       body: JSON.stringify({ message: { text: texto, from: { id }, chat: { id, type: "private" } } }),
     });
+  const tocar = (data: string, id: number, segredo: string) =>
+    mf.dispatchFetch(`${BASE}/`, {
+      method: "POST",
+      headers: { "x-telegram-bot-api-secret-token": segredo },
+      body: JSON.stringify({ callback_query: { id: "t1", data, from: { id } } }),
+    });
   const enviadas = () => chamadas.filter((c) => c.metodo === "sendMessage").map((c) => JSON.parse(c.corpo));
-  return { mf, db, chamadas, colar, mandar, enviadas };
+  return { mf, db, chamadas, colar, mandar, tocar, enviadas };
 }
 
 test("instala pelo navegador: token, link de uso único e dono", async () => {
@@ -110,6 +116,8 @@ test("instala pelo navegador: token, link de uso único e dono", async () => {
   assert.equal(await b.db.prepare("SELECT count(*) n FROM buscas").first("n"), 1);
 
   // A leitura agendada encontra o dono no banco: avisa a falha de canal que já durava.
+  // Aos domingos o resumo ocuparia esta leitura.
+  await b.db.prepare("INSERT INTO config VALUES ('resumo', 'nao', 0)").run();
   await b.db.prepare("UPDATE canais SET falha_desde = 1").run();
   const antes = b.enviadas().length;
   await (await b.mf.getWorker()).scheduled({ cron: "*/5 * * * *" });
@@ -142,4 +150,60 @@ test("instalação pelo PC: a página não existe e o dono é o do secret", asyn
   await b.mandar("/listar", 42, "s3gredo");
   await b.mandar("/listar", 666, "s3gredo");
   assert.equal(b.enviadas().length, 1);
+});
+
+test("botões, sugestão de preço e resumo", async () => {
+  const S = "s3gredo";
+  const b = await criar({ TELEGRAM_TOKEN: TOKEN, DONO_ID: "42", WEBHOOK_SEGREDO: S });
+  const ultima = () => b.enviadas().at(-1);
+  const termos = async () => (await b.db.prepare("SELECT termo, minimo, maximo FROM buscas ORDER BY id").all()).results;
+  const agora = Math.floor(Date.now() / 1000);
+  for (const [i, preco] of [99800, 110000, 116900, 120000, 130000].entries()) {
+    await b.db.prepare("INSERT INTO precos (termo, canal, post, em, preco) VALUES ('galaxy a36', 'canal', ?1, ?2, ?3)").bind(i + 1, agora - 3600, preco).run();
+  }
+
+  // Limite longe da realidade: sugere e oferece mudar.
+  await b.mandar("/buscar galaxy a36 500", 42, S);
+  assert.match(ultima().text, /O preço típico é <b>R\$ 1\.169,00<\/b>\. Com R\$ 500,00, talvez nunca apareça/);
+  const mudar = ultima().reply_markup.inline_keyboard[0][0].callback_data;
+  await b.tocar(mudar, 42, S);
+  assert.match(ultima().text, /Quanto quer pagar em <b>galaxy a36/);
+  await b.mandar("900 a 1100", 42, S);
+  assert.doesNotMatch(ultima().text, /típico/);
+  assert.deepEqual(await termos(), [{ termo: "galaxy a36", minimo: 90000, maximo: 110000 }]);
+
+  await b.mandar("/resumo", 42, S);
+  assert.match(ultima().text, /R\$ 998,00, <b>no seu preço<\/b> - canal - <a href="https:\/\/t\.me\/canal\/1">Ver post/);
+  await b.tocar(ultima().reply_markup.inline_keyboard[0][0].callback_data, 42, S);
+  assert.equal(await b.db.prepare("SELECT valor FROM config WHERE chave = 'resumo'").first("valor"), "nao");
+
+  // Estranho e botão de exemplo não mexem na lista.
+  const comprei = mudar.replace("preco:", "comprei:");
+  const antes = b.enviadas().length;
+  await b.tocar(comprei, 666, S);
+  assert.equal(b.enviadas().length, antes);
+  await b.tocar("exemplo", 42, S);
+  assert.equal((await termos()).length, 1);
+
+  await b.tocar(comprei, 42, S);
+  assert.equal((await termos()).length, 0);
+  // O comando para desfazer refaz a busca igual.
+  await b.mandar(ultima().text.match(/<code>(.*)<\/code>/)[1], 42, S);
+  assert.deepEqual(await termos(), [{ termo: "galaxy a36", minimo: 90000, maximo: 110000 }]);
+  await b.mandar("/remover 1", 42, S);
+  await b.tocar(comprei, 42, S);
+  assert.match(ultima().text, /não está mais na sua lista/);
+});
+
+test("refaz o webhook uma vez, para receber os botões", async () => {
+  const b = await criar({ TELEGRAM_TOKEN: TOKEN, DONO_ID: "42", WEBHOOK_SEGREDO: "s3gredo" });
+  await b.db.prepare("DELETE FROM canais").run();
+  const w = await b.mf.getWorker();
+  await w.scheduled({ cron: "1-59/5 * * * *" });
+  await w.scheduled({ cron: "1-59/5 * * * *" });
+  const registros = b.chamadas.filter((c) => c.metodo === "setWebhook");
+  assert.equal(registros.length, 1);
+  assert.deepEqual(JSON.parse(registros[0]!.corpo), {
+    url: `${BASE}/`, secret_token: "s3gredo", allowed_updates: ["message", "callback_query"],
+  });
 });

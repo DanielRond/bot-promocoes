@@ -15,6 +15,9 @@ ofertas, avisa no Telegram e aceita comandos.
 | `docs/canais.md` | Canais testados e formatos reais de post. Leia antes de mexer no extrator de preço |
 | `src/index.ts` | Entrada do Worker: leitura agendada e webhook |
 | `src/instalacao.ts` | Página que liga o bot ao Telegram na instalação pelo navegador e define o dono |
+| `src/botoes.ts` | Botões que respondem no bot: "Já comprei", "Mudar preço" |
+| `src/resumo.ts` | Menores preços da semana, aos domingos e no `/resumo` |
+| `src/config.ts`, `src/webhook.ts` | Ajustes no banco e registro do webhook |
 | `src/perfil.ts` | Foto, descrições e menu do bot |
 | `src/comandos.ts` | Comandos e a conversa em etapas |
 | `src/canais.ts` | Listar, adicionar e remover canais pelo bot |
