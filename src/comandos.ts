@@ -1,12 +1,12 @@
 import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
-import { descreverFaixa, separarFaixa, type Faixa } from "./dinheiro.ts";
+import { descreverFaixa, separarDoisNumeros, separarFaixa, type Faixa } from "./dinheiro.ts";
 import { buscarNoHistorico, resumir } from "./historico.ts";
 import { confiavel, consultarPrecos, guardarPrecos } from "./precos.ts";
 import { consultarStatus } from "./status.ts";
 import { escapar, type Mensagem } from "./telegram.ts";
 
-type Passo = "produto" | "preco" | "precos" | "remover" | "adicionarcanal" | "removercanal";
+type Passo = "produto" | "preco" | "duvida" | "precos" | "remover" | "adicionarcanal" | "removercanal";
 
 export type Comando =
   | ({ tipo: "buscar"; termo: string } & Faixa)
@@ -49,7 +49,7 @@ const EXEMPLO_BUSCAR = "Exemplo: <code>/buscar galaxy a36 1100</code>";
 /** Depois disto, uma resposta solta não é mais tratada como parte da conversa. */
 const CONVERSA_EXPIRA_S = 3600;
 
-const PERGUNTAS: Record<Exclude<Passo, "preco">, string> = {
+const PERGUNTAS: Record<Exclude<Passo, "preco" | "duvida">, string> = {
   produto: "Qual produto você quer acompanhar?\nExemplo: <code>galaxy a36</code>",
   precos: "De qual produto? Mande o número ou o nome.",
   remover: "Qual você quer remover? Mande o número ou o nome.",
@@ -64,6 +64,14 @@ function comProduto(texto: string, faixa: Faixa | null): Comando {
   return faixa ? { tipo: "buscar", termo, ...faixa } : { tipo: "perguntar", passo: "preco", termo };
 }
 
+/** As duas leituras de "capacitor 100 1": faixa de preço, ou número no nome. Null se não há dúvida. */
+function leituras(texto: string): Extract<Comando, { tipo: "buscar" }>[] | null {
+  const dois = separarDoisNumeros(texto);
+  if (!dois?.resto) return null;
+  const opcoes = [comProduto(dois.resto, dois.faixa), comProduto(dois.nome, { minimo: 0, maximo: dois.maximo })].filter((c) => c.tipo === "buscar");
+  return opcoes.length === 2 ? opcoes : null;
+}
+
 export function interpretar(texto: string): Comando {
   const [primeira = "", ...resto] = texto.trim().split(/\s+/);
   const comando = primeira.toLowerCase().replace(/@.*$/, "");
@@ -71,6 +79,7 @@ export function interpretar(texto: string): Comando {
   switch (comando) {
     case "/buscar": {
       const tudo = resto.join(" ");
+      if (leituras(tudo)) return { tipo: "perguntar", passo: "duvida", termo: tudo };
       const s = separarFaixa(tudo);
       return s?.resto ? comProduto(s.resto, s.faixa) : comProduto(s?.faixa.minimo ? "" : tudo, null);
     }
@@ -97,8 +106,14 @@ export function interpretar(texto: string): Comando {
 /** Interpreta a resposta a uma pergunta do bot. */
 export function continuar(passo: Passo, termo: string | null, texto: string): Comando {
   if (passo === "produto") return comProduto(texto, null);
+  if (passo === "duvida") {
+    const escolhida = leituras(termo ?? "")?.[Number(texto.trim()) - 1];
+    return escolhida ?? { tipo: "perguntar", passo, termo: termo ?? "", erro: "Responda só com 1 ou 2. Para desistir: /cancelar" };
+  }
   if (passo !== "preco") return { tipo: passo, alvo: texto.trim() };
-  const s = separarFaixa(texto);
+  // Aqui só se espera preço: dois números são uma faixa.
+  const dois = separarDoisNumeros(texto);
+  const s = dois?.resto === "" ? dois : separarFaixa(texto);
   return s && !s.resto && termo
     ? { tipo: "buscar", termo, ...s.faixa }
     : { tipo: "perguntar", passo, termo: termo ?? "", erro: "Não entendi o preço. Mande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>." };
@@ -134,6 +149,10 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
       .bind(c.passo, c.termo ?? null, agora)
       .run();
     if (c.erro) return { html: c.erro };
+    if (c.passo === "duvida") {
+      const itens = leituras(c.termo ?? "")!.map((o, i) => `${i + 1}. <b>${escapar(o.termo)}</b>, ${descreverFaixa(o)}`);
+      return { html: `Qual destes você quer?\n\n${itens.join("\n")}\n\nResponda 1 ou 2. Para desistir: /cancelar` };
+    }
     if (c.passo === "preco") return { html: `Quanto quer pagar em <b>${escapar(c.termo ?? "")}</b>?\nMande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>.` };
     const lista = c.passo === "remover" || c.passo === "precos" ? `${await listar(db)}\n\n` : c.passo === "removercanal" ? `${await listarCanais(db)}\n\n` : "";
     return { html: lista + PERGUNTAS[c.passo] + "\n\nPara desistir: /cancelar" };

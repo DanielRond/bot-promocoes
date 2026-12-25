@@ -23,6 +23,24 @@ const FAIXA = new RegExp(
   String.raw`(?:^|\s)(?:(?:de\s+|entre\s+)?(${VALOR})(?:-|\s+(?:a|até|ate)\s+)|entre\s+(${VALOR})\s+e\s+)(${VALOR})$`, "i");
 const UNICO = new RegExp(String.raw`(?:^|\s)(?:(?:até|ate)\s+)?(${VALOR})$`, "i");
 
+const DOIS_SOLTOS = new RegExp(String.raw`(?:^|\s)(${VALOR})\s+((?:até|ate)\s+)?(\d[\d.]*(?:,\d{1,2})?)$`, "i");
+
+/**
+ * Dois números no fim, em que o primeiro pode ser preço ou parte do nome:
+ * "capacitor 100 1", "iphone 15 até 3500". `nome` é a segunda leitura.
+ */
+export function separarDoisNumeros(texto: string): { resto: string; faixa: Faixa; nome: string; maximo: number } | null {
+  const t = texto.trim();
+  const m = t.match(DOIS_SOLTOS);
+  const a = m && lerPreco(m[1]!);
+  const b = m && lerPreco(m[3]!);
+  if (!a || !b) return null;
+  const resto = t.slice(0, m.index).trim();
+  // "de 900 até 1100" e "R$ 900 até 1100" só podem ser faixa.
+  if (m[2] && (/^R\$/i.test(m[1]!) || /(^|\s)(de|entre)$/i.test(resto))) return null;
+  return { resto, faixa: { minimo: Math.min(a, b), maximo: Math.max(a, b) }, nome: `${resto} ${m[1]}`.trim(), maximo: b };
+}
+
 /** Separa o preço ou a faixa do fim do texto: "galaxy a36 900 a 1100". */
 export function separarFaixa(texto: string): { resto: string; faixa: Faixa } | null {
   const t = texto.trim();

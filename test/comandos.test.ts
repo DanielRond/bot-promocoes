@@ -33,9 +33,25 @@ test("entende faixa de preço", () => {
     assert.deepEqual(continuar("preco", "galaxy a36", f), faixa, f);
   }
   assert.deepEqual(interpretar("/buscar galaxy a36 até 1100"), { ...faixa, minimo: 0 });
-  // Números do nome não viram preço mínimo.
-  assert.deepEqual(interpretar("/buscar iphone 15 3500"), { tipo: "buscar", termo: "iphone 15", minimo: 0, maximo: 350000 });
+  // Com R$ só no último, não há dúvida: o 15 é do nome.
+  assert.deepEqual(interpretar("/buscar iphone 15 R$ 3500"), { tipo: "buscar", termo: "iphone 15", minimo: 0, maximo: 350000 });
+  assert.deepEqual(interpretar("/buscar galaxy a36 de 900 até 1100"), faixa);
   assert.equal(interpretar("/buscar 900-1100").tipo, "perguntar");
+});
+
+test("dois números soltos: pergunta em vez de adivinhar", () => {
+  const c = interpretar("/buscar capacitor 100 1");
+  assert.deepEqual(c, { tipo: "perguntar", passo: "duvida", termo: "capacitor 100 1" });
+  assert.deepEqual(continuar("duvida", "capacitor 100 1", "1"), { tipo: "buscar", termo: "capacitor", minimo: 100, maximo: 10000 });
+  assert.deepEqual(continuar("duvida", "capacitor 100 1", " 2 "), { tipo: "buscar", termo: "capacitor 100", minimo: 0, maximo: 100 });
+  for (const t of ["3", "0", "sim", "1.5"]) assert.equal(continuar("duvida", "capacitor 100 1", t).tipo, "perguntar", t);
+  assert.deepEqual(continuar("duvida", "iphone 15 3500", "2"), { tipo: "buscar", termo: "iphone 15", minimo: 0, maximo: 350000 });
+  assert.equal(interpretar("/buscar iphone 15 até 3500").tipo, "perguntar");
+  assert.deepEqual(continuar("duvida", "iphone 15 até 3500", "2"), { tipo: "buscar", termo: "iphone 15", minimo: 0, maximo: 350000 });
+  // Quando a pergunta já é o preço, dois números são a faixa.
+  assert.deepEqual(continuar("preco", "capacitor", "100 1"), { tipo: "buscar", termo: "capacitor", minimo: 100, maximo: 10000 });
+  // Sem nome antes dos números, o primeiro só pode ser o produto.
+  assert.deepEqual(interpretar("/buscar 4060 2000"), { tipo: "buscar", termo: "4060", minimo: 0, maximo: 200000 });
 });
 
 test("pergunta o que faltou", () => {

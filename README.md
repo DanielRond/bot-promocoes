@@ -67,7 +67,8 @@ Sem Git? Use **Code > Download ZIP** no alto desta página, extraia e rode os do
 
 ## Usar
 
-Toque em `/buscar` e responda às perguntas, ou mande tudo de uma vez.
+Toque em `/buscar` e responda às perguntas, ou mande tudo de uma vez. Se a
+mensagem puder ser lida de dois jeitos, ele pergunta qual você quis dizer.
 
 | Comando | O que faz |
 |---|---|
