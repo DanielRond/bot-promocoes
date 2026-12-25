@@ -35,6 +35,7 @@ await api("setMyCommands", {
   commands: [
     { command: "buscar", description: "Acompanhar um produto até um preço" },
     { command: "listar", description: "Ver os produtos acompanhados" },
+    { command: "precos", description: "Ver menor preço e preço típico" },
     { command: "remover", description: "Parar de acompanhar um produto" },
     { command: "canais", description: "Ver os canais que eu leio" },
     { command: "adicionarcanal", description: "Ler um canal novo" },

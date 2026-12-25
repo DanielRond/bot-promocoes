@@ -2,13 +2,14 @@ import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
 import { formatarPreco, lerPreco } from "./dinheiro.ts";
 import { buscarNoHistorico, resumir } from "./historico.ts";
+import { confiavel, consultarPrecos, guardarPrecos } from "./precos.ts";
 import { escapar, type Mensagem } from "./telegram.ts";
 
-type Passo = "produto" | "preco" | "remover" | "adicionarcanal" | "removercanal";
+type Passo = "produto" | "preco" | "precos" | "remover" | "adicionarcanal" | "removercanal";
 
 export type Comando =
   | { tipo: "buscar"; termo: string; maximo: number }
-  | { tipo: "remover" | "adicionarcanal" | "removercanal"; alvo: string }
+  | { tipo: "precos" | "remover" | "adicionarcanal" | "removercanal"; alvo: string }
   | { tipo: "perguntar"; passo: Passo; termo?: string; erro?: string }
   | { tipo: "exemplo" }
   | { tipo: "listar" | "canais" | "cancelar" | "ajuda" };
@@ -30,6 +31,7 @@ Use /buscar de novo, com o mesmo nome.
 
 <b>Outros comandos</b>
 /listar - produtos acompanhados
+/precos 1 - menor preço e preço típico (número ou nome)
 /remover 1 - para de acompanhar (número ou nome)
 /exemplo - mostra como é um aviso
 
@@ -44,6 +46,7 @@ const CONVERSA_EXPIRA_S = 3600;
 
 const PERGUNTAS: Record<Exclude<Passo, "preco">, string> = {
   produto: "Qual produto você quer acompanhar?\nExemplo: <code>galaxy a36</code>",
+  precos: "De qual produto? Mande o número ou o nome.",
   remover: "Qual você quer remover? Mande o número ou o nome.",
   adicionarcanal: "Qual canal? Mande o nome ou o link.\nExemplo: <code>t.me/pelandobr</code>",
   removercanal: "Qual canal você quer tirar? Mande o nome.",
@@ -69,10 +72,11 @@ export function interpretar(texto: string): Comando {
       }
       return comProduto(resto.join(" "), maximo);
     }
+    case "/precos":
     case "/remover":
     case "/adicionarcanal":
     case "/removercanal": {
-      const tipo = comando.slice(1) as "remover" | "adicionarcanal" | "removercanal";
+      const tipo = comando.slice(1) as "precos" | "remover" | "adicionarcanal" | "removercanal";
       const alvo = resto.join(" ");
       return alvo ? { tipo, alvo } : { tipo: "perguntar", passo: tipo };
     }
@@ -113,7 +117,12 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
     .prepare("DELETE FROM conversa RETURNING passo, termo, em")
     .first<{ passo: Passo; termo: string | null; em: number }>();
   const responde = conversa && !texto.startsWith("/") && agora - conversa.em < CONVERSA_EXPIRA_S;
-  const c = responde ? continuar(conversa.passo, conversa.termo, texto) : interpretar(texto);
+  let c = responde ? continuar(conversa.passo, conversa.termo, texto) : interpretar(texto);
+  if (c.tipo === "perguntar" && c.passo === "precos") {
+    // Com um produto só, não há o que perguntar.
+    const { results } = await db.prepare("SELECT termo FROM buscas LIMIT 2").all<{ termo: string }>();
+    if (results.length === 1) c = { tipo: "precos", alvo: results[0]!.termo };
+  }
 
   if (c.tipo === "exemplo") return AVISO_EXEMPLO;
   if (c.tipo === "perguntar") {
@@ -123,7 +132,7 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
       .run();
     if (c.erro) return { html: c.erro };
     if (c.passo === "preco") return { html: `Até quanto quer pagar em <b>${escapar(c.termo ?? "")}</b>?\nExemplo: <code>1100</code>` };
-    const lista = c.passo === "remover" ? `${await listar(db)}\n\n` : c.passo === "removercanal" ? `${await listarCanais(db)}\n\n` : "";
+    const lista = c.passo === "remover" || c.passo === "precos" ? `${await listar(db)}\n\n` : c.passo === "removercanal" ? `${await listarCanais(db)}\n\n` : "";
     return { html: lista + PERGUNTAS[c.passo] + "\n\nPara desistir: /cancelar" };
   }
   return { html: await responder(c, db, conversa !== null) };
@@ -143,6 +152,8 @@ async function responder(
       return listar(db);
     case "canais":
       return listarCanais(db);
+    case "precos":
+      return (await consultarPrecos(c.alvo, db)) ?? `Não acompanho "${escapar(c.alvo)}". Veja a lista com /listar.`;
     case "adicionarcanal":
       return adicionarCanal(c.alvo, db);
     case "removercanal":
@@ -159,7 +170,10 @@ async function responder(
       if (!meta.changes) return `O limite é de ${MAX_BUSCAS} produtos. Remova algum com /remover.`;
       const confirmacao = `Acompanhando <b>${escapar(c.termo)}</b> até <b>${formatarPreco(c.maximo)}</b>.\nAviso assim que aparecer um post novo.`;
       try {
-        return `${confirmacao}\n\n${resumir(await buscarNoHistorico(c, db), c.maximo, Math.floor(Date.now() / 1000))}`;
+        const ofertas = await buscarNoHistorico(c, db);
+        const precos = ofertas.filter(confiavel).map((o) => ({ termo: c.termo, canal: o.canal, post: o.id, em: o.em, preco: o.preco }));
+        if (precos.length) await guardarPrecos(precos, db).run();
+        return `${confirmacao}\n\n${resumir(ofertas, c.maximo, Math.floor(Date.now() / 1000))}`;
       } catch (e) {
         // A busca já foi salva: falha no histórico não pode parecer que ela falhou.
         console.error("Falha no histórico:", e);

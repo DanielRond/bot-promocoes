@@ -1,0 +1,67 @@
+import { formatarPreco } from "./dinheiro.ts";
+import { haQuanto } from "./historico.ts";
+import type { Busca, Oferta } from "./oferta.ts";
+import { escapar } from "./telegram.ts";
+
+export interface Preco {
+  termo: string;
+  canal: string;
+  post: number;
+  em: number;
+  preco: number;
+}
+
+/** Preço suspeito não entra no histórico: um "R$ 1" seria o menor para sempre. */
+export const confiavel = (o: Oferta) => !o.ressalvas.includes("preço muito baixo");
+
+export function guardarPrecos(precos: Preco[], db: D1Database): D1PreparedStatement {
+  const linhas = precos.map((p) => [p.termo, p.canal, p.post, p.em, p.preco]);
+  return db
+    .prepare(
+      `INSERT OR IGNORE INTO precos (termo, canal, post, em, preco)
+       SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4 FROM json_each(?1)`,
+    )
+    .bind(JSON.stringify(linhas));
+}
+
+/** Dia no horário de Brasília. */
+const dia = (em: number) => new Date((em - 3 * 3600) * 1000).toISOString().slice(0, 10);
+const dataBr = (em: number) => dia(em).split("-").reverse().join("/");
+
+export function resumirPrecos(busca: Busca, precos: Preco[], agora: number): string {
+  const cabecalho = `<b>${escapar(busca.termo)}</b>\nSeu limite: ${formatarPreco(busca.maximo)}`;
+  if (!precos.length) return `${cabecalho}\n\nAinda não tenho preços desse produto. Eles vão se acumular conforme os canais postarem.`;
+
+  // Vários canais postam a mesma oferta: cada preço conta uma vez por dia.
+  const unicos = [...new Map(precos.map((p) => [`${dia(p.em)} ${p.preco}`, p])).values()].sort((a, b) => a.preco - b.preco);
+  const menor = unicos[0]!;
+  const mediana = unicos[Math.floor((unicos.length - 1) / 2)]!;
+  const noLimite = unicos.filter((p) => p.preco <= busca.maximo);
+  const ultima = Math.max(...noLimite.map((p) => p.em));
+  const desde = Math.min(...precos.map((p) => p.em));
+
+  return [
+    cabecalho,
+    "",
+    `Menor preço: <b>${formatarPreco(menor.preco)}</b>, em ${dataBr(menor.em)} - <a href="https://t.me/${menor.canal}/${menor.post}">@${escapar(menor.canal)}</a>`,
+    unicos.length >= 5 && `Preço típico: <b>${formatarPreco(mediana.preco)}</b>`,
+    noLimite.length
+      ? `No seu limite: ${noLimite.length} de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}, a última ${haQuanto(agora - ultima)}`
+      : `No seu limite: nenhuma de ${unicos.length} ${unicos.length === 1 ? "oferta" : "ofertas"}`,
+    "",
+    `<i>Preços anunciados nos canais desde ${dataBr(desde)}.</i>`,
+  ]
+    .filter((l) => l !== false)
+    .join("\n");
+}
+
+/** Resumo do produto pelo número da lista ou nome; null se não for acompanhado. */
+export async function consultarPrecos(alvo: string, db: D1Database): Promise<string | null> {
+  const busca = await db
+    .prepare("SELECT termo, maximo FROM buscas WHERE termo = ?1 OR CAST(id AS TEXT) = ?1")
+    .bind(alvo.toLowerCase())
+    .first<Busca>();
+  if (!busca) return null;
+  const { results } = await db.prepare("SELECT * FROM precos WHERE termo = ?1 LIMIT 3000").bind(busca.termo).all<Preco>();
+  return resumirPrecos(busca, results, Math.floor(Date.now() / 1000));
+}

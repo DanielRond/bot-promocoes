@@ -64,6 +64,10 @@ Conferidos em 25/12/2026 na documentação de
 - `canais`: nome, ID do último post lido e desde quando falha. O dono é avisado
   após 3 h de falha e quando o canal volta
 - `conversa`: pergunta em aberto
+- `precos`: preço, data e canal de cada oferta dos produtos acompanhados. Não
+  expira. Começa com os 7 dias de `posts`; para ir mais longe, use
+  `scripts/preencher-precos.ts`. O passado é só uma amostra: a busca do Telegram
+  devolve uns 22 posts por canal
 - `posts`: posts com preço dos últimos 7 dias (uns 900 por dia). O `/buscar`
   consulta só esta tabela: abrir os canais na hora passaria do limite de CPU
 - `avisos`: termo, preço e data. O mesmo produto e preço só é avisado de novo

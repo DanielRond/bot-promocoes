@@ -3,7 +3,8 @@ import { executar } from "./comandos.ts";
 import { avaliarFalha, gravarFalhas, montarAvisoDeFalha } from "./falhas.ts";
 import { guardarPosts, limparAntigos } from "./historico.ts";
 import { lerCanal, type Canal } from "./leitura.ts";
-import { acharOferta, type Busca } from "./oferta.ts";
+import { lerOferta, type Busca } from "./oferta.ts";
+import { confiavel, guardarPrecos, type Preco } from "./precos.ts";
 import { enviar, type Mensagem } from "./telegram.ts";
 
 /** Igual ao primeiro agendamento de wrangler.jsonc. */
@@ -21,15 +22,19 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
   try {
     const { posts, kb } = await lerCanal(canal);
     const inicial = canal.ultimo_post === 0;
-    // Na primeira leitura os posts são antigos: só marca onde começar.
-    const achados: Achado[] = inicial
-      ? []
-      : posts.flatMap((p) =>
-          buscas.flatMap((b) => {
-            const oferta = acharOferta(p.texto, b);
-            return oferta ? [{ ...b, canal: canal.nome, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta }] : [];
-          }),
-        );
+    const achados: Achado[] = [];
+    const precos: Preco[] = [];
+    for (const p of posts) {
+      for (const b of buscas) {
+        const oferta = lerOferta(p.texto, b);
+        if (!oferta) continue;
+        if (confiavel(oferta)) precos.push({ termo: b.termo, canal: canal.nome, post: p.id, em: p.em, preco: oferta.preco });
+        // Na primeira leitura os posts são antigos: não avisa.
+        if (!inicial && oferta.preco <= b.maximo) {
+          achados.push({ ...b, canal: canal.nome, post: `https://t.me/${canal.nome}/${p.id}`, ...oferta });
+        }
+      }
+    }
 
     let avisados = 0;
     if (env.TELEGRAM_TOKEN && env.DONO_ID) {
@@ -41,6 +46,7 @@ async function processar(canal: Canal, buscas: Busca[], env: Env) {
     if (ultimo) {
       await env.DB.batch([
         guardarPosts(canal.nome, posts, env.DB),
+        ...(precos.length ? [guardarPrecos(precos, env.DB)] : []),
         env.DB.prepare("UPDATE canais SET ultimo_post = ?1 WHERE nome = ?2 AND ultimo_post < ?1").bind(ultimo, canal.nome),
       ]);
     }

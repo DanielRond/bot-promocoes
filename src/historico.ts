@@ -1,6 +1,7 @@
 import { formatarPreco } from "./dinheiro.ts";
 import { lerOferta, normalizar, type Busca, type Oferta } from "./oferta.ts";
 import type { Post } from "./pagina.ts";
+import { confiavel } from "./precos.ts";
 import { escapar } from "./telegram.ts";
 
 export const DIAS = 7;
@@ -77,7 +78,7 @@ export function haQuanto(segundos: number): string {
 
 /** Últimas 3 ofertas no limite ou, se não houver, a mais barata do período. */
 export function resumir(ofertas: Encontrada[], maximo: number, agora: number): string {
-  const confiaveis = ofertas.filter((o) => !o.ressalvas.includes("preço muito baixo"));
+  const confiaveis = ofertas.filter(confiavel);
   if (!confiaveis.length) return `Não vi esse produto nos canais nos últimos ${DIAS} dias.`;
 
   const linha = (o: Encontrada) =>
