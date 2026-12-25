@@ -101,6 +101,7 @@ O bot já vem com 13 canais. Todas as palavras da busca precisam estar no post:
 ## Limites
 
 - Até 20 produtos e 20 canais, para caber no plano gratuito.
+- Um bot por conta do Cloudflare: ele usa 4 dos 5 agendamentos gratuitos.
 - O aviso leva uns 5 minutos depois do post, e o cupom pode já ter acabado.
 - O bot lê o que os canais publicam, não os preços das lojas.
 - Ele depende das páginas públicas do Telegram, que podem mudar.
