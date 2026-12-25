@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { acharOferta } from "../src/oferta.ts";
+
+const A36 = { termo: "galaxy a36", maximo: 110000 };
+const semLimite = { ...A36, maximo: 1_000_000 };
+const preco = (texto: string) => acharOferta(texto, semLimite)?.preco ?? null;
+
+test("post completo: preço, Pix, cupom e link", () => {
+  const texto =
+    "CORRE GALAXY A36 POR 1.000 CONTO\nCelular Samsung Galaxy A36 5G 128GB\n\nDe R$ 2.299 por R$ 1.044 no Pix\n" +
+    "Use o Cupom: TECH27D07 🎟️ + Selecione Pix\n\nhttps://meli.la/1YqupzW";
+  assert.deepEqual(acharOferta(texto, A36), {
+    preco: 104400,
+    pix: true,
+    cupom: "TECH27D07",
+    link: "https://meli.la/1YqupzW",
+    ressalvas: [],
+  });
+});
+
+test("respeita o preço máximo, inclusive", () => {
+  assert.equal(acharOferta("Galaxy A36\nR$ 1.100,00", A36)?.preco, 110000);
+  assert.equal(acharOferta("Galaxy A36\nR$ 1.100,01", A36), null);
+});
+
+test("formatos de preço vistos nos canais", () => {
+  assert.equal(preco("Galaxy A36 128Gb\nR$ 1235\n-CUPOM: OFFHOJE"), 123500);
+  assert.equal(preco("Galaxy A36\n💲 Valor: R$1.279,91 no PIX"), 127991);
+  assert.equal(preco("Galaxy A36\nDe R$ 2538\nPor R$ 1279"), 127900);
+  assert.equal(preco("Galaxy A36\n📉 37% OFF\nDe R$ 2.212,86\nR$ 1.231,52 no Pix"), 123152);
+  assert.equal(preco("Galaxy A36 por R$ 1.453,51\nDe R$ 2.278,43"), 145351);
+});
+
+test("ignora parcela e desconto", () => {
+  assert.equal(preco("Galaxy A36\nR$ 1.199 em 10x de R$ 119,90"), 119900);
+  assert.equal(preco("Galaxy A36\n10x R$ 119,90"), null);
+  assert.equal(preco("Galaxy A36\nR$ 150 OFF\nR$ 1.199"), 119900);
+});
+
+test("lista de produtos usa o preço da linha certa", () => {
+  const texto = "Cupom Amazon - R$ 150 OFF\nCupom: SSG150\nGalaxy A16 128GB R$ 739\nGalaxy A36 128GB R$ 1347\nGalaxy S24 R$ 2849";
+  const oferta = acharOferta(texto, semLimite);
+  assert.equal(oferta?.preco, 134700);
+  assert.equal(oferta?.cupom, "SSG150");
+});
+
+test("não confunde com outro modelo", () => {
+  assert.equal(preco("Galaxy A37 128 GB\nPor R$ 1.232,48 no Pix\n✖️ Poucas mudanças frente ao A36"), null);
+  assert.equal(preco("Galaxy A37, melhor que o Galaxy A36\nR$ 1.232"), null);
+  assert.equal(preco("Galaxy A366\nR$ 900"), null);
+});
+
+test("aceita Samsung sem Galaxy", () => {
+  assert.equal(preco("Smartphone Samsung A36 5G 128GB\n💰 R$ 1140,00"), 114000);
+});
+
+test("descarta acessório e produto usado", () => {
+  assert.equal(acharOferta("Capinha para Galaxy A36\nR$ 29,90", A36), null);
+  assert.equal(acharOferta("Samsung Galaxy A36 capinha anti-impacto\nR$ 29,90", A36), null);
+  assert.equal(acharOferta("Galaxy A36 recondicionado\nR$ 899", A36), null);
+  assert.equal(acharOferta("Galaxy A36 + Capinha\nR$ 999", A36)?.preco, 99900);
+});
+
+test("sinaliza preço que pede conferência", () => {
+  assert.deepEqual(acharOferta("Galaxy A36\n💰 R$ 1 no PIX com cupom:\nNKLCAN79", A36)?.ressalvas, ["preço muito baixo"]);
+  assert.equal(acharOferta("oferta exclusiva cliente meli+\nGalaxy A36\nR$ 1.065", A36)?.ressalvas.length, 1);
+  assert.deepEqual(acharOferta("Galaxy A36 a partir de R$ 999", A36)?.ressalvas, ["preço a partir de"]);
+});
+
+test("cupom na linha seguinte e texto que não é código", () => {
+  assert.equal(acharOferta("Galaxy A36\nR$ 999 com cupom:\nMP1011", A36)?.cupom, "MP1011");
+  assert.equal(acharOferta("CUPOM NOVO NA ÁREA\nGalaxy A36\nR$ 999", A36)?.cupom, null);
+});

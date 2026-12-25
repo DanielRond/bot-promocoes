@@ -3,9 +3,9 @@
 Bot do Telegram que monitora canais públicos de promoção e avisa quando um
 produto aparece dentro do preço desejado, já considerando cupons.
 
-Exemplo: Galaxy A36 por no máximo R$ 1.250.
+Exemplo: Galaxy A36 por no máximo R$ 1.100.
 
-**Status:** em desenvolvimento. Já lê os canais; ainda não filtra nem avisa.
+**Status:** em desenvolvimento. Já lê os canais e filtra por preço; ainda não avisa.
 
 ## Plano
 
@@ -23,7 +23,7 @@ Exemplo: Galaxy A36 por no máximo R$ 1.250.
 
 ### Comandos
 
-- `/buscar galaxy a36 1250`
+- `/buscar galaxy a36 1100`
 - `/listar`
 - `/remover`
 
@@ -39,6 +39,7 @@ Exemplo: Galaxy A36 por no máximo R$ 1.250.
 - [x] Definir os 7 canais iniciais
 - [x] Ler os canais localmente
 - [ ] Testar a leitura a partir do Cloudflare
+- [x] Filtrar por produto e preço
 - [ ] Criar o bot no BotFather
 - [ ] Implementar a primeira versão
 

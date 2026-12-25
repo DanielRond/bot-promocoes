@@ -3,8 +3,8 @@
 Bot do Telegram que lê canais públicos de promoção e avisa o dono, no privado,
 quando um produto aparece até o preço desejado. Uso pessoal, um único usuário.
 
-**Estado atual:** o Worker lê os canais e guarda o último post de cada um. Ainda
-não foi publicado no Cloudflare, nem há filtro, avisos ou comandos do Telegram.
+**Estado atual:** o Worker lê os canais a cada 5 min e filtra ofertas por
+produto e preço, mas só registra no log. Faltam avisos e comandos do Telegram.
 Atualize esta linha quando isso mudar.
 
 ## Onde está cada coisa
@@ -17,6 +17,7 @@ Atualize esta linha quando isso mudar.
 | `src/index.ts` | Entrada do Worker (leitura agendada) |
 | `src/leitura.ts` | Baixa a página de um canal |
 | `src/pagina.ts` | Extrai posts do HTML (funções puras) |
+| `src/oferta.ts` | Filtro: produto, preço, cupom e ressalvas (funções puras) |
 | `migrations/` | Esquema do D1 e canais iniciais. Migração já aplicada não se edita: crie outra |
 | `scripts/testar-canais.mjs` | Testa se um canal tem página pública legível |
 | `.claude/skills/testar-canais/` | Passo a passo para avaliar um canal novo |
@@ -51,7 +52,7 @@ O repositório é **público**.
 ## Comandos
 
 ```bash
-npm test             # testes do extrator
+npm test             # testes do leitor e do filtro
 npm run tipos        # checagem de tipos
 npm run db:local     # cria o banco local
 npm run dev          # Worker local; dispare em /cdn-cgi/handler/scheduled

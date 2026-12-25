@@ -1,6 +1,6 @@
 # Arquitetura
 
-Implementado: leitura agendada e tabela `canais`. O resto é proposta.
+Implementado: leitura agendada, filtro de ofertas e tabelas `canais` e `buscas`. O resto é proposta.
 
 ## Decisões
 
@@ -18,6 +18,16 @@ preço e cupom → comparar com as buscas → avisar → gravar o último post l
 
 **Webhook:** recebe `/buscar`, `/listar` e `/remover`. Valida o cabeçalho
 `X-Telegram-Bot-Api-Secret-Token` e o ID do dono antes de qualquer ação.
+
+## Regras do filtro
+
+- O produto precisa aparecer **antes** do preço. Anúncios do A37 dizem "poucas
+  mudanças frente ao A36" no fim do texto.
+- São ignorados preço antigo ("De R$"), parcela, desconto ("R$ 150 OFF") e
+  produtos usados ou recondicionados.
+- Abaixo de 40% do máximo, o preço é suspeito: acessório é descartado e o resto
+  passa com ressalva.
+- "Samsung" e "Galaxy" se equivalem na busca.
 
 ## Limites do plano grátis
 

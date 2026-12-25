@@ -1,0 +1,120 @@
+// Extrai a oferta de um produto do texto de um post. Funções puras, testadas
+// com posts reais. Formatos conhecidos em docs/canais.md.
+
+export interface Busca {
+  termo: string;
+  /** Preço máximo em centavos. */
+  maximo: number;
+}
+
+export interface Oferta {
+  /** Em centavos. */
+  preco: number;
+  pix: boolean;
+  cupom: string | null;
+  link: string | null;
+  /** Motivos para o dono conferir antes de confiar no preço. */
+  ressalvas: string[];
+}
+
+const PRECO = /R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?!\d)/gi;
+// Valores que não são o preço final: preço antigo, parcela, desconto, mínimo de compra.
+const ANTES_INVALIDO = /(?:\bde|\bera|\d+\s*x|acima de|economize|desconto|cashback|frete)\s*:?\s*$/i;
+const DEPOIS_INVALIDO = /^\s*(?:off\b|de (?:desconto|cashback|volta))/i;
+const A_PARTIR = /a partir de\s*:?\s*$/i;
+
+const COMPARACAO = /(?:frente ao?|comparad[oa] ao?|(?:do )?que o|melhor que|\bvs\.?)\s*(?:samsung\s*)?(?:galaxy\s*)?$/;
+const ACESSORIO = /\b(?:capa|capinha|case|pelicula|suporte|carregador|cabo|compativel)\b/;
+const NAO_NOVO = /\b(?:usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|refurbished)\b/;
+const RESTRITO = /\bmeli\s*\+|\bexclusiv[oa]\b.*\b(?:prime|clientes?|assinantes?|app)\b|primeira compra|\bcupom (?:visa|master(?:card)?|elo)\b/;
+
+/** Abaixo desta fração do máximo, o preço provavelmente é erro de digitação ou acessório. */
+const FRACAO_SUSPEITA = 0.4;
+
+const normalizar = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/(\d)\s+(gb|tb)\b/g, "$1$2");
+
+/** Muitos posts dizem só "Samsung A36": para a busca, "galaxy" e "samsung" se equivalem. */
+const unificarMarca = (s: string) => s.replace(/\b(?:samsung\s+galaxy|samsung)\b/g, "galaxy");
+
+/** Posição da última palavra encontrada (em geral, o modelo) se todas estiverem na linha; senão, -1. */
+function acharTermo(linha: string, palavras: string[]): number {
+  let posicao = -1;
+  for (const p of palavras) {
+    let i = linha.indexOf(p);
+    while (i !== -1 && (/[a-z0-9]/.test(linha[i - 1] ?? "") || /[a-z0-9]/.test(linha[i + p.length] ?? ""))) {
+      i = linha.indexOf(p, i + 1);
+    }
+    if (i === -1) return -1;
+    posicao = Math.max(posicao, i);
+  }
+  return posicao;
+}
+
+function precosDaLinha(linha: string): { valor: number; aPartir: boolean }[] {
+  const precos = [];
+  for (const m of linha.matchAll(PRECO)) {
+    const antes = linha.slice(0, m.index);
+    const aPartir = A_PARTIR.test(antes);
+    if (!aPartir && ANTES_INVALIDO.test(antes)) continue;
+    if (DEPOIS_INVALIDO.test(linha.slice(m.index + m[0].length))) continue;
+    precos.push({ valor: Number(m[1]!.replaceAll(".", "")) * 100 + Number(m[2] ?? 0), aPartir });
+  }
+  return precos;
+}
+
+function acharCupom(texto: string): string | null {
+  // "CUPOM" todo em maiúsculas só vale com ":", senão "CUPOM NOVO" viraria código.
+  return texto.match(/(?:[Cc]upom\s*:?|CUPOM\s*:)\s*([A-Z0-9]{4,})\b/)?.[1] ?? null;
+}
+
+/** Oferta do produto até o preço máximo, ou null se o post não atende à busca. */
+export function acharOferta(texto: string, busca: Busca): Oferta | null {
+  const palavras = unificarMarca(normalizar(busca.termo)).split(/\s+/).filter(Boolean);
+  const linhas = texto.split("\n").filter((l) => l.trim());
+
+  for (let i = 0; i < linhas.length; i++) {
+    const titulo = unificarMarca(normalizar(linhas[i]!));
+    const pos = acharTermo(titulo, palavras);
+    if (pos === -1 || COMPARACAO.test(titulo.slice(0, pos))) continue;
+
+    // O preço é o da linha do produto ou o do primeiro grupo de linhas seguintes.
+    let fim = i;
+    const precos = precosDaLinha(linhas[i]!);
+    if (!precos.length) {
+      for (fim = i + 1; fim < linhas.length; fim++) {
+        const daLinha = precosDaLinha(linhas[fim]!);
+        if (!daLinha.length && precos.length) break;
+        precos.push(...daLinha);
+      }
+    }
+    if (!precos.length) return null; // Citado só depois do preço: é outro produto.
+
+    const menor = precos.reduce((a, b) => (b.valor < a.valor ? b : a));
+    if (menor.valor > busca.maximo) return null;
+
+    const descricao = normalizar(linhas.slice(i, fim).join("\n") || linhas[i]!);
+    const suspeito = menor.valor < busca.maximo * FRACAO_SUSPEITA;
+    if (NAO_NOVO.test(descricao)) return null;
+    if (ACESSORIO.test(titulo.slice(0, pos)) || (suspeito && ACESSORIO.test(descricao))) return null;
+
+    const resto = linhas.slice(i).join("\n");
+    const ressalvas = [];
+    if (suspeito) ressalvas.push("preço muito baixo");
+    if (menor.aPartir) ressalvas.push("preço a partir de");
+    if (RESTRITO.test(normalizar(texto))) ressalvas.push("pode valer só para certos clientes ou cartões");
+
+    return {
+      preco: menor.valor,
+      pix: /\bpix\b/i.test(resto),
+      cupom: acharCupom(resto) ?? acharCupom(texto),
+      link: resto.match(/https?:\/\/\S+/)?.[0] ?? null,
+      ressalvas,
+    };
+  }
+  return null;
+}
