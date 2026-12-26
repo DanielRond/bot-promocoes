@@ -14,6 +14,9 @@ export function chaveDoTermo(termo: string): string {
 }
 
 export const botaoMudarPreco = (termo: string): Botao => ({ text: "Mudar preço", callback_data: `preco:${chaveDoTermo(termo)}` });
+/** Pergunta de qual produto; tratado em src/index.ts como /mudarpreco. */
+export const MUDAR_ALGUM = "mudar";
+
 export const botaoComprei = (termo: string): Botao => ({ text: "Já comprei", callback_data: `comprei:${chaveDoTermo(termo)}` });
 export const botaoResumo = (ligar: boolean): Botao => ({
   text: ligar ? "Receber aos domingos" : "Parar de receber aos domingos",

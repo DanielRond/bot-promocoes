@@ -1,5 +1,5 @@
 import { avisar, type Achado } from "./avisos.ts";
-import { tocar } from "./botoes.ts";
+import { MUDAR_ALGUM, tocar } from "./botoes.ts";
 import { executar } from "./comandos.ts";
 import { lerConfig } from "./config.ts";
 import { naFaixa } from "./dinheiro.ts";
@@ -132,7 +132,7 @@ export default {
       const dono = env.DONO_ID ?? (await lerDono(env.DB));
       if (String(toque.from.id) !== dono) return new Response("ok");
       const [resposta] = await Promise.all([
-        tocar(toque.data ?? "", env.DB).catch((e): Mensagem => {
+        (toque.data === MUDAR_ALGUM ? executar("/mudarpreco", env.DB) : tocar(toque.data ?? "", env.DB)).catch((e): Mensagem => {
           console.error(e);
           return { html: "Algo deu errado. Tente de novo daqui a pouco." };
         }),

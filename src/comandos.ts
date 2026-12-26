@@ -2,16 +2,17 @@ import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
 import { descreverFaixa, separarDoisNumeros, separarFaixa, type Faixa } from "./dinheiro.ts";
 import { buscarNoHistorico, resumir } from "./historico.ts";
-import { botaoMudarPreco } from "./botoes.ts";
+import { botaoMudarPreco, MUDAR_ALGUM } from "./botoes.ts";
 import { confiavel, consultarPrecos, guardarPrecos, sugerirPreco } from "./precos.ts";
 import { consultarResumo } from "./resumo.ts";
 import { consultarStatus } from "./status.ts";
 import { escapar, type Mensagem } from "./telegram.ts";
 
-type Passo = "produto" | "preco" | "duvida" | "precos" | "remover" | "adicionarcanal" | "removercanal";
+type Passo = "produto" | "preco" | "duvida" | "mudarpreco" | "precos" | "remover" | "adicionarcanal" | "removercanal";
 
 export type Comando =
   | ({ tipo: "buscar"; termo: string } & Faixa)
+  | { tipo: "mudarpreco"; alvo: string }
   | { tipo: "precos" | "remover" | "adicionarcanal" | "removercanal"; alvo: string }
   | { tipo: "perguntar"; passo: Passo; termo?: string; erro?: string }
   | { tipo: "exemplo" }
@@ -33,7 +34,8 @@ Toque em /buscar e responda às perguntas, ou mande tudo de uma vez:
 <code>/buscar iphone 15 -pro -plus 3500</code>
 
 <b>Mudar o preço</b>
-Use /buscar de novo, com o mesmo nome.
+Toque em /mudarpreco, ou mande tudo de uma vez, com o número ou o nome:
+<code>/mudarpreco 1 900 a 1100</code>
 
 <b>Outros comandos</b>
 /listar - produtos acompanhados
@@ -54,6 +56,7 @@ const CONVERSA_EXPIRA_S = 3600;
 
 const PERGUNTAS: Record<Exclude<Passo, "preco" | "duvida">, string> = {
   produto: "Qual produto você quer acompanhar?\nExemplo: <code>galaxy a36</code>",
+  mudarpreco: "De qual produto você quer mudar o preço? Mande o número ou o nome.",
   precos: "De qual produto? Mande o número ou o nome.",
   remover: "Qual você quer remover? Mande o número ou o nome.",
   adicionarcanal: "Qual canal? Mande o nome ou o link.\nExemplo: <code>t.me/pelandobr</code>",
@@ -86,11 +89,12 @@ export function interpretar(texto: string): Comando {
       const s = separarFaixa(tudo);
       return s?.resto ? comProduto(s.resto, s.faixa) : comProduto(s?.faixa.minimo ? "" : tudo, null);
     }
+    case "/mudarpreco":
     case "/precos":
     case "/remover":
     case "/adicionarcanal":
     case "/removercanal": {
-      const tipo = comando.slice(1) as "precos" | "remover" | "adicionarcanal" | "removercanal";
+      const tipo = comando.slice(1) as "mudarpreco" | "precos" | "remover" | "adicionarcanal" | "removercanal";
       const alvo = resto.join(" ");
       return alvo ? { tipo, alvo } : { tipo: "perguntar", passo: tipo };
     }
@@ -123,6 +127,26 @@ export function continuar(passo: Passo, termo: string | null, texto: string): Co
     : { tipo: "perguntar", passo, termo: termo ?? "", erro: "Não entendi o preço. Mande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>." };
 }
 
+/** Acha o produto da lista em "1", "galaxy a36", "1 1100" ou "iphone 15 900 a 1100". */
+async function mudarPreco(alvo: string, db: D1Database): Promise<Extract<Comando, { tipo: "buscar" } | { tipo: "perguntar" }> | null> {
+  const { results } = await db.prepare("SELECT id, termo FROM buscas").all<{ id: number; termo: string }>();
+  const dois = separarDoisNumeros(alvo);
+  const um = separarFaixa(alvo);
+  // A lista tira a dúvida entre número do nome e preço: vale a leitura que existe nela.
+  const leiturasPossiveis: [string | undefined, Faixa | null][] = [
+    [alvo, null],
+    [dois?.nome, dois && { minimo: 0, maximo: dois.maximo }],
+    [um?.resto, um && um.faixa],
+    [dois?.resto, dois && dois.faixa],
+  ];
+  for (const [nome, faixa] of leiturasPossiveis) {
+    const procurado = nome?.trim().split(/\s+/).join(" ").toLowerCase();
+    const busca = procurado && results.find((b) => b.termo === procurado || String(b.id) === procurado);
+    if (busca) return faixa ? { tipo: "buscar", termo: busca.termo, ...faixa } : { tipo: "perguntar", passo: "preco", termo: busca.termo };
+  }
+  return null;
+}
+
 async function listar(db: D1Database): Promise<string> {
   const { results } = await db
     .prepare("SELECT id, termo, minimo, maximo FROM buscas ORDER BY id")
@@ -140,10 +164,17 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
     .first<{ passo: Passo; termo: string | null; em: number }>();
   const responde = conversa && !texto.startsWith("/") && agora - conversa.em < CONVERSA_EXPIRA_S;
   let c = responde ? continuar(conversa.passo, conversa.termo, texto) : interpretar(texto);
-  if (c.tipo === "perguntar" && c.passo === "precos") {
+  if (c.tipo === "perguntar" && (c.passo === "precos" || c.passo === "mudarpreco")) {
     // Com um produto só, não há o que perguntar.
     const { results } = await db.prepare("SELECT termo FROM buscas LIMIT 2").all<{ termo: string }>();
-    if (results.length === 1) c = { tipo: "precos", alvo: results[0]!.termo };
+    if (results.length === 1) c = { tipo: c.passo, alvo: results[0]!.termo };
+    else if (!results.length) c = { tipo: "listar" };
+  }
+  if (c.tipo === "mudarpreco") {
+    const { alvo } = c;
+    const mudanca = await mudarPreco(alvo, db);
+    if (!mudanca) return { html: `Não achei "${escapar(alvo)}". Veja a lista com /listar.` };
+    c = mudanca;
   }
 
   if (c.tipo === "exemplo") return AVISO_EXEMPLO;
@@ -157,8 +188,8 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
       const itens = leituras(c.termo ?? "")!.map((o, i) => `${i + 1}. <b>${escapar(o.termo)}</b>, ${descreverFaixa(o)}`);
       return { html: `Qual destes você quer?\n\n${itens.join("\n")}\n\nResponda 1 ou 2. Para desistir: /cancelar` };
     }
-    if (c.passo === "preco") return { html: `Quanto quer pagar em <b>${escapar(c.termo ?? "")}</b>?\nMande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>.` };
-    const lista = c.passo === "remover" || c.passo === "precos" ? `${await listar(db)}\n\n` : c.passo === "removercanal" ? `${await listarCanais(db)}\n\n` : "";
+    if (c.passo === "preco") return { html: `Quanto quer pagar em <b>${escapar(c.termo ?? "")}</b>?\nMande o máximo, como <code>1100</code>, ou uma faixa, como <code>900 a 1100</code>.\n\nPara desistir: /cancelar` };
+    const lista = c.passo === "remover" || c.passo === "precos" || c.passo === "mudarpreco" ? `${await listar(db)}\n\n` : c.passo === "removercanal" ? `${await listarCanais(db)}\n\n` : "";
     return { html: lista + PERGUNTAS[c.passo] + "\n\nPara desistir: /cancelar" };
   }
   const r = await responder(c, db, conversa !== null);
@@ -166,7 +197,7 @@ export async function executar(texto: string, db: D1Database): Promise<Mensagem>
 }
 
 async function responder(
-  c: Exclude<Comando, { tipo: "exemplo" } | { tipo: "perguntar" }>,
+  c: Exclude<Comando, { tipo: "exemplo" } | { tipo: "perguntar" } | { tipo: "mudarpreco" }>,
   db: D1Database,
   haviaConversa: boolean,
 ): Promise<string | Mensagem> {
@@ -175,8 +206,10 @@ async function responder(
       return AJUDA;
     case "cancelar":
       return haviaConversa ? "Cancelado." : "Não havia nada em andamento.";
-    case "listar":
-      return listar(db);
+    case "listar": {
+      const html = await listar(db);
+      return html.startsWith("Nenhum") ? html : { html, botoes: [[{ text: "Mudar preço", callback_data: MUDAR_ALGUM }]] };
+    }
     case "canais":
       return listarCanais(db);
     case "status":

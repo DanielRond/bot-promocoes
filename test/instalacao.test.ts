@@ -207,3 +207,37 @@ test("refaz o webhook uma vez, para receber os botões", async () => {
     url: `${BASE}/`, secret_token: "s3gredo", allowed_updates: ["message", "callback_query"],
   });
 });
+
+test("muda o preço por comando, conversa e botão da lista", async () => {
+  const S = "s3gredo";
+  const b = await criar({ TELEGRAM_TOKEN: TOKEN, DONO_ID: "42", WEBHOOK_SEGREDO: S });
+  const diz = async (t: string) => (await b.mandar(t, 42, S), b.enviadas().at(-1));
+  const faixa = (termo: string) => b.db.prepare("SELECT minimo, maximo FROM buscas WHERE termo = ?1").bind(termo).first();
+
+  // Com um produto só, vai direto ao preço.
+  assert.match((await diz("/mudarpreco")).text, /Quanto quer pagar em <b>galaxy a36/);
+  await diz("1000");
+  assert.deepEqual(await faixa("galaxy a36"), { minimo: 0, maximo: 100000 });
+
+  await diz("/buscar iphone 15 R$ 3500");
+  const botao = (await diz("/listar")).reply_markup.inline_keyboard[0][0].callback_data;
+  await b.tocar(botao, 42, S);
+  assert.match(b.enviadas().at(-1).text, /De qual produto você quer mudar/);
+  assert.match((await diz("2")).text, /Quanto quer pagar em <b>iphone 15/);
+  await diz("3000 a 3300");
+  assert.deepEqual(await faixa("iphone 15"), { minimo: 300000, maximo: 330000 });
+
+  // De uma vez: a lista resolve se o 15 é do nome.
+  for (const [t, minimo, maximo] of [
+    ["iphone 15 3500", 0, 350000], ["iphone 15 até 3400", 0, 340000], ["iPhone 15 3000 3200", 300000, 320000],
+    ["2 3100", 0, 310000], ["2 2900 a 3100", 290000, 310000], ["2 2800 3000", 280000, 300000],
+  ] as const) {
+    await diz(`/mudarpreco ${t}`);
+    assert.deepEqual(await faixa("iphone 15"), { minimo, maximo }, t);
+  }
+  assert.match((await diz("/mudarpreco tv 900")).text, /Não achei/);
+  assert.equal(await b.db.prepare("SELECT count(*) n FROM buscas").first("n"), 2);
+
+  await b.db.prepare("DELETE FROM buscas").run();
+  assert.match((await diz("/mudarpreco")).text, /Nenhum produto na lista/);
+});
