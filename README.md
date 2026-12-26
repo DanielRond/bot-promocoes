@@ -49,7 +49,7 @@ Mande `/buscar`.
 ## Instalar pelo computador
 
 Dispensa o GitHub e já carrega as ofertas dos últimos 7 dias. Precisa do
-[Node.js](https://nodejs.org) 22.19 ou mais novo.
+[Node.js](https://nodejs.org): de preferência o 26, no mínimo o 22.19.
 
 ```bash
 git clone https://github.com/DanielRond/bot-promocoes.git
@@ -57,6 +57,8 @@ cd bot-promocoes
 npm install
 npm run instalar
 ```
+
+O `npm install` pode avisar sobre `install-scripts`; ignore, o bot funciona sem eles.
 
 O instalador explica cada passo. Você só cria o bot no @BotFather e cola o token,
 entra no Cloudflare e manda `/start`. Se ele parar no meio, rode

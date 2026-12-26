@@ -122,6 +122,10 @@ histórico inicial. Em conta nova, o agendamento só funciona depois de abrir
 O `database_id` de `wrangler.jsonc` é o do dono do repositório. Não é segredo, e
 o instalador troca pelo de quem instala.
 
+O Node só roda as ferramentas no PC e na publicação; o bot usa o ambiente do
+Cloudflare. Testado no Node 26. O `.node-version` fica em 24 de propósito: ele vale
+para a instalação pelo botão, e o Cloudflare só traz prontos o 22 e o 24.
+
 Para medir o gasto: `npm run logs` e conferir `outcome` e `cpuTime`.
 
 ## A validar
