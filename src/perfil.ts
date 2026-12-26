@@ -4,7 +4,7 @@ const COMANDOS = [
   { command: "buscar", description: "Acompanhar um produto até um preço" },
   { command: "listar", description: "Ver os produtos acompanhados" },
   { command: "mudarpreco", description: "Mudar o preço de um produto" },
-  { command: "precos", description: "Ver menor preço e preço típico" },
+  { command: "precos", description: "Ver menor preço e faixa de promoção" },
   { command: "remover", description: "Parar de acompanhar um produto" },
   { command: "resumo", description: "Ver os menores preços da semana" },
   { command: "canais", description: "Ver os canais que eu leio" },

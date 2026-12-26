@@ -24,6 +24,12 @@ guarda o passo em `conversa` por até 1 h. Valida o cabeçalho
 **Resumo:** domingo, a partir das 10h, o primeiro agendamento envia o resumo no
 lugar de uma leitura, para não somar CPU nem gastar o quinto agendamento.
 
+**Preço de referência:** os canais só publicam promoções, então o bot mostra a
+"faixa de promoção" (do 25º ao 90º percentil) e nunca a chama de preço normal. O
+"De R$" dos posts é inflado: R$ 2.213 no A36, que custava uns R$ 1.750 na Amazon.
+Ler lojas foi descartado: a página da Amazon tem 1,6 MB, o Buscapé pede que robôs
+não usem a busca e o Mercado Livre recusa. Um botão abre a busca na Amazon.
+
 **Botões:** identificam o produto por um hash do termo, não pelo id, que pode ser
 reaproveitado. O webhook precisa pedir `callback_query`; instalações antigas são
 atualizadas sozinhas na leitura seguinte (`src/webhook.ts`).

@@ -164,12 +164,19 @@ test("botões, sugestão de preço e resumo", async () => {
 
   // Limite longe da realidade: sugere e oferece mudar.
   await b.mandar("/buscar galaxy a36 500", 42, S);
-  assert.match(ultima().text, /O preço típico é <b>R\$ 1\.169,00<\/b>\. Com R\$ 500,00, talvez nunca apareça/);
-  const mudar = ultima().reply_markup.inline_keyboard[0][0].callback_data;
+  assert.match(ultima().text, /Com R\$ 500,00, talvez nunca apareça\.[\s\S]*R\$ 1\.100,00 a R\$ 1\.200,00/);
+  const [[loja], [usar, botaoMudar]] = ultima().reply_markup.inline_keyboard;
+  assert.equal(loja.url, "https://www.amazon.com.br/s?k=galaxy%20a36");
+  await b.tocar(usar.callback_data.replace(/\d+$/, "-5"), 42, S);
+  assert.equal((await termos())[0]!.maximo, 50000);
+  await b.tocar(usar.callback_data, 42, S);
+  assert.match(ultima().text, /até R\$ 1\.200,00/);
+  assert.equal((await termos())[0]!.maximo, 120000);
+  const mudar = botaoMudar.callback_data;
   await b.tocar(mudar, 42, S);
   assert.match(ultima().text, /Quanto quer pagar em <b>galaxy a36/);
   await b.mandar("900 a 1100", 42, S);
-  assert.doesNotMatch(ultima().text, /típico/);
+  assert.doesNotMatch(ultima().text, /talvez nunca/);
   assert.deepEqual(await termos(), [{ termo: "galaxy a36", minimo: 90000, maximo: 110000 }]);
 
   await b.mandar("/resumo", 42, S);

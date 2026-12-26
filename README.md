@@ -78,7 +78,7 @@ mensagem puder ser lida de dois jeitos, ele pergunta qual você quis dizer.
 | `/buscar iphone 15 -pro 3500` | O mesmo, ignorando posts com "pro" no título |
 | `/listar` | Mostra os produtos acompanhados |
 | `/mudarpreco 1 900 a 1100` | Muda o preço de um produto, pelo número ou nome |
-| `/precos 1` | Menor preço e preço típico de um produto |
+| `/precos 1` | Menor preço e faixa de promoção de um produto |
 | `/resumo` | Menores preços da semana; chega sozinho aos domingos, e dá para desligar |
 | `/remover 1` | Para de acompanhar |
 | `/canais` | Mostra os canais lidos |

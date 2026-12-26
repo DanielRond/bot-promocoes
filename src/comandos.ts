@@ -2,8 +2,8 @@ import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
 import { descreverFaixa, separarDoisNumeros, separarFaixa, type Faixa } from "./dinheiro.ts";
 import { buscarNoHistorico, resumir } from "./historico.ts";
-import { botaoMudarPreco, MUDAR_ALGUM } from "./botoes.ts";
-import { confiavel, consultarPrecos, guardarPrecos, sugerirPreco } from "./precos.ts";
+import { botaoMudarPreco, botaoPrecoNormal, botaoUsar, MUDAR_ALGUM } from "./botoes.ts";
+import { confiavel, consultarPrecos, guardarPrecos, sugerirPreco, type Preco } from "./precos.ts";
 import { consultarResumo } from "./resumo.ts";
 import { consultarStatus } from "./status.ts";
 import { escapar, type Mensagem } from "./telegram.ts";
@@ -39,7 +39,7 @@ Toque em /mudarpreco, ou mande tudo de uma vez, com o número ou o nome:
 
 <b>Outros comandos</b>
 /listar - produtos acompanhados
-/precos 1 - menor preço e preço típico (número ou nome)
+/precos 1 - menor preço e faixa de promoção (número ou nome)
 /resumo - menores preços da semana
 /remover 1 - para de acompanhar (número ou nome)
 /status - mostra se está tudo funcionando
@@ -239,11 +239,15 @@ async function responder(
         if (precos.length) await guardarPrecos(precos, db).run();
         const html = `${confirmacao}\n\n${resumir(ofertas, c, Math.floor(Date.now() / 1000))}`;
         const { results } = await db
-          .prepare("SELECT DISTINCT preco FROM precos WHERE termo = ?1 AND preco >= ?2 LIMIT 3000")
+          .prepare("SELECT * FROM precos WHERE termo = ?1 AND preco >= ?2 LIMIT 3000")
           .bind(c.termo, c.minimo ?? 0)
-          .all<{ preco: number }>();
-        const sugestao = sugerirPreco(c, results.map((p) => p.preco));
-        return sugestao ? { html: `${html}\n\n${sugestao}`, botoes: [[botaoMudarPreco(c.termo)]] } : html;
+          .all<Preco>();
+        const sugestao = sugerirPreco(c, results);
+        if (!sugestao) return html;
+        return {
+          html: `${html}\n\n${sugestao.html}`,
+          botoes: [[botaoPrecoNormal(c.termo)], [botaoUsar(c.termo, sugestao.usar), botaoMudarPreco(c.termo)]],
+        };
       } catch (e) {
         // A busca já foi salva: falha no histórico não pode parecer que ela falhou.
         console.error("Falha no histórico:", e);

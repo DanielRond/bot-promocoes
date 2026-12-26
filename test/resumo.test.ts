@@ -25,9 +25,10 @@ test("resumo mostra o que apareceu e o que não", () => {
 });
 
 test("sugere preço só quando o limite está longe da realidade", () => {
-  const precos = [100, 110, 120, 130, 140].map((p) => p * 1000);
+  const precos = [100, 110, 120, 130.05, 140].map((p, i) => ({ termo: "x", canal: "c", post: i, em: 1e9, preco: p * 1000 }));
   const s = (maximo: number, minimo = 0, p = precos) => sugerirPreco({ termo: "x", minimo, maximo }, p);
-  assert.match(s(50000)!, /1\.200,00/);
+  assert.match(s(50000)!.html, /Com R\$ 500,00, talvez nunca apareça\.[\s\S]*R\$ 1\.100,00 a R\$ 1\.300,50[\s\S]*Menor já visto: <b>R\$ 1\.000,00/);
+  assert.equal(s(50000)!.usar, 130100); // reais inteiros, para cima
   assert.equal(s(95000), null); // perto o bastante
   assert.equal(s(105000), null); // já apareceu
   assert.equal(s(50000, 0, precos.slice(1)), null); // poucos dados
