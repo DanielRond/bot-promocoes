@@ -28,6 +28,12 @@ De notebooks, indicados pelo dono e testados em 31/12/2026:
 | `qualnotebook` | 7,4 h | O melhor para IdeaPad Slim 3i: 19 de 20 posts até R$ 3.600. Mistura anúncios de acessórios e outros produtos, e o título traz o modelo, não a palavra "notebook": busque por "ideapad", "vivobook" |
 | `boletando_notebooks` | 311 h | Mesmo formato do `boletando` |
 | `boletando_notebooksgamer` | 492 h | Mesmo formato do `boletando`; repete parte do `boletando_notebooks` |
+| `cacadordenotebook` | 149 h | Só notebooks, do TecnoArt; lê bem Slim 3i, Aspire Go 15 e VivoBook |
+| `BenchPromos` | 177 h | Poucos posts; bom para IdeaPad Slim 3 e 3i |
+| `escolhasegura` | 4,5 h | Geral, com IdeaPad Slim 3 e 3i |
+| `tecnoarthardware` | 14 h | Hardware; 11 de 20 posts do Slim 3i até R$ 3.600 |
+
+Com estes, os 20 lugares estão ocupados: para somar outro, é preciso tirar algum.
 
 ## Abrem, mas são menos úteis para celular
 
@@ -41,6 +47,7 @@ De notebooks, indicados pelo dono e testados em 31/12/2026:
 | `lipeofertas` | 2 posts do A36, o último em 19/09 |
 | `juaocupons` | Foco em cupons gerais, 1 post do A36 em 2025 |
 | `sacaai` | Só notebooks |
+| `cupons_desconto` | O Promobit oficial. Geral; só 2 ofertas do Slim 3i, nenhuma do Aspire Go 15 (31/12/2026) |
 | `promobit` | Hardware de PC; não parece ser do site Promobit |
 
 ## Descartados
