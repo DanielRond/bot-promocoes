@@ -1,6 +1,6 @@
 # Aprendizados
 
-Atualizado em 25/12/2026.
+Atualizado em 31/12/2026.
 
 ## Onde procurar, por rendimento
 
@@ -28,6 +28,8 @@ Atualizado em 25/12/2026.
 - **Canais do mesmo dono se repetem:** `fafaofertas` e `pcdofafapromo`.
 - **Volume altíssimo** (20 posts em menos de 1 h) costuma ser robô genérico, com
   poucas ofertas boas.
+- **Teste com o modelo, não com a categoria:** "notebook" no `qualnotebook` só achou
+  acessórios (0 lidos); "ideapad" leu 18 de 20.
 - **Ofertas editadas:** `boletando` marca `ENCERRADA` no post, e o filtro descarta.
   Posts antigos aparecem todos como "não lidos"; confira os recentes antes de
   concluir que o filtro falhou.

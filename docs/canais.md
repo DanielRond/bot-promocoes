@@ -21,6 +21,14 @@ que citam o termo na primeira página da busca, que mostra até 20.
 | `urubupromo` | 3,5 h | 20 | 18/12 |
 | `boletando` | 40 h | 20 | 26/11 |
 
+De notebooks, indicados pelo dono e testados em 31/12/2026:
+
+| Canal | Ritmo (20 posts em) | Observação |
+|---|---|---|
+| `qualnotebook` | 7,4 h | O melhor para IdeaPad Slim 3i: 19 de 20 posts até R$ 3.600. Mistura anúncios de acessórios e outros produtos, e o título traz o modelo, não a palavra "notebook": busque por "ideapad", "vivobook" |
+| `boletando_notebooks` | 311 h | Mesmo formato do `boletando` |
+| `boletando_notebooksgamer` | 492 h | Mesmo formato do `boletando`; repete parte do `boletando_notebooks` |
+
 ## Abrem, mas são menos úteis para celular
 
 | Canal | Observação |
