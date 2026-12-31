@@ -62,5 +62,6 @@ De notebooks, indicados pelo dono e testados em 31/12/2026:
 | `R$ 1 no PIX com cupom` (um A36) | duvidoso | Provável erro: preço irreal deve gerar aviso com ressalva |
 | `R$ 150 OFF em Smartphones [...] Galaxy A16 R$ 739 [...] Galaxy A36 R$ 1347` | 1.347,00 | Vários produtos; `R$ 150 OFF` é desconto |
 | `oferta exclusiva cliente meli+ [...] R$ 1.265` | 1.265,00 | Preço condicionado a assinatura: sinalizar |
+| `Aspire Go 15 [...] Core i3-1315U [...] RAM 8 GB [...] Por R$ 3.399` | 3.399,00 | Configuração fora do título (`qualnotebook`); no `achadosdotb`, só depois do preço |
 
 O cupom aparece como `Cupom: X`, `CUPOM: X`, `Use o cupom X` e `com cupom: X`.

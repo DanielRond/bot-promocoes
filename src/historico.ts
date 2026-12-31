@@ -1,5 +1,5 @@
 import { formatarPreco, naFaixa, type Faixa } from "./dinheiro.ts";
-import { lerOferta, normalizar, type Busca, type Oferta } from "./oferta.ts";
+import { lerOferta, normalizar, separado, type Busca, type Oferta } from "./oferta.ts";
 import type { Post } from "./pagina.ts";
 import { confiavel } from "./precos.ts";
 import { linkDoPost } from "./telegram.ts";
@@ -8,6 +8,8 @@ export const DIAS = 7;
 const MAX_TEXTO = 1000;
 /** Posts analisados por busca. Protege o limite de CPU em termos muito comuns, como "fone". */
 const MAX_POSTS = 100;
+/** Posts analisados somando todos os produtos do /atualizar, pelo mesmo motivo. */
+const MAX_POSTS_TOTAL = 200;
 
 interface PostGuardado extends Post {
   canal: string;
@@ -43,9 +45,12 @@ export function condicoes(termo: string): { sql: string; valores: string[] } {
     .map((p) => {
       if (p === "samsung" || p === "galaxy") return "(texto LIKE '%samsung%' OR texto LIKE '%galaxy%')";
       // O D1 recusa padrões com mais de 50 bytes.
-      const padrao = p.slice(0, 30).replace(/^(\d+)(gb|tb)$/, "$1%$2").replace(/[aeiouc]|[^\x20-\x7e]/g, "_");
-      valores.push(`%${padrao}%`);
-      return "texto LIKE ?";
+      const padrao = (f: string) => `%${f.slice(0, 30).replace(/^(\d+)(gb|tb)$/, "$1%$2").replace(/[aeiouc]|[^\x20-\x7e]/g, "_")}%`;
+      const outra = separado(p);
+      valores.push(padrao(p));
+      if (!outra) return "texto LIKE ?";
+      valores.push(padrao(outra));
+      return "(texto LIKE ? OR texto LIKE ?)";
     });
   return { sql: partes.join(" AND "), valores };
 }
@@ -56,17 +61,22 @@ export interface Encontrada extends Oferta {
   em: number;
 }
 
-/** Ofertas do produto, da mais recente à mais antiga, a qualquer preço. */
-export async function buscarNoHistorico(busca: Busca, db: D1Database): Promise<Encontrada[]> {
-  const { sql, valores } = condicoes(busca.termo);
-  const { results } = await db
-    .prepare(`SELECT canal, id, em, texto FROM posts WHERE ${sql} ORDER BY em DESC LIMIT ${MAX_POSTS}`)
-    .bind(...valores)
-    .all<PostGuardado>();
-  return results.flatMap(({ texto, ...post }) => {
-    const oferta = lerOferta(texto, busca);
-    return oferta ? [{ ...post, ...oferta }] : [];
-  });
+/** Ofertas de cada produto, da mais recente à mais antiga, a qualquer preço. Uma só ida ao banco. */
+export async function buscarNoHistorico(buscas: Busca[], db: D1Database): Promise<Encontrada[][]> {
+  if (!buscas.length) return [];
+  const limite = Math.min(MAX_POSTS, Math.floor(MAX_POSTS_TOTAL / buscas.length));
+  const respostas = await db.batch<PostGuardado>(
+    buscas.map((b) => {
+      const { sql, valores } = condicoes(b.termo);
+      return db.prepare(`SELECT canal, id, em, texto FROM posts WHERE ${sql} ORDER BY em DESC LIMIT ${limite}`).bind(...valores);
+    }),
+  );
+  return buscas.map((busca, i) =>
+    respostas[i]!.results.flatMap(({ texto, ...post }) => {
+      const oferta = lerOferta(texto, busca);
+      return oferta ? [{ ...post, ...oferta }] : [];
+    }),
+  );
 }
 
 export function haQuanto(segundos: number): string {

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { montarAviso } from "../src/avisos.ts";
 import { lerNomeDeCanal } from "../src/canais.ts";
-import { continuar, interpretar } from "../src/comandos.ts";
+import { DatabaseSync } from "node:sqlite";
+import { continuar, dividir, executar, interpretar } from "../src/comandos.ts";
 import { formatarPreco, lerPreco } from "../src/dinheiro.ts";
 import { avaliarFalha, montarAvisoDeFalha } from "../src/falhas.ts";
 import type { Canal } from "../src/leitura.ts";
@@ -141,4 +142,52 @@ test("mensagem recusada é reenviada em texto puro com os links", async (t) => {
   assert.equal(corpos.length, 2);
   assert.equal(corpos[1].parse_mode, undefined);
   assert.match(corpos[1].text, /^Galaxy A36\nR\$ 998,00[\s\S]*Ver oferta: https:\/\/meli\.la\/1/);
+});
+
+test("mensagem longa é dividida sem cortar um produto", () => {
+  const blocos = Array.from({ length: 20 }, (_, i) => `${i}${"x".repeat(500)}`);
+  const partes = dividir(blocos);
+  assert.ok(partes.length > 1 && partes.every((p) => p.html.length <= 4000));
+  assert.equal(partes.map((p) => p.html).join("\n\n"), blocos.join("\n\n"));
+});
+
+/** O mínimo do D1 sobre o SQLite do Node. */
+function bancoDeTeste() {
+  const banco = new DatabaseSync(":memory:");
+  banco.exec(`CREATE TABLE conversa (id INTEGER PRIMARY KEY, passo TEXT, termo TEXT, em INTEGER);
+    CREATE TABLE buscas (id INTEGER PRIMARY KEY, termo TEXT UNIQUE, maximo INTEGER, minimo INTEGER DEFAULT 0);
+    CREATE TABLE posts (canal TEXT, id INTEGER, em INTEGER, texto TEXT, PRIMARY KEY (canal, id));
+    CREATE TABLE precos (termo TEXT, canal TEXT, post INTEGER, em INTEGER, preco INTEGER, PRIMARY KEY (termo, canal, post))`);
+  const comando = (sql: string, valores: any[] = []) => {
+    // No D1, "?" e "?1" recebem os valores por posição.
+    const rodar = () => banco.prepare(sql).all(...valores);
+    return {
+      bind: (...v: any[]) => comando(sql, v),
+      all: async () => ({ results: rodar() }),
+      first: async () => rodar()[0] ?? null,
+      run: async () => ({ meta: { changes: banco.prepare(sql).run(...valores).changes } }),
+    };
+  };
+  const db = { prepare: (sql: string) => comando(sql), batch: (cs: any[]) => Promise.all(cs.map((c) => c.all())) };
+  return { banco, db: db as unknown as D1Database };
+}
+
+test("/atualizar repete a busca de todos os produtos", async () => {
+  assert.deepEqual(interpretar("/refresh"), { tipo: "atualizar" });
+  const { banco, db } = bancoDeTeste();
+  const html = async (t: string) => [await executar(t, db)].flat().map((m) => m.html).join("\n");
+  assert.match(await html("/atualizar"), /Nenhum produto na lista/);
+
+  await executar("/buscar galaxy a36 1100", db);
+  await executar("/buscar vivobook s14 2200 a 3600", db);
+  const em = Math.floor(Date.now() / 1000) - 7200;
+  banco.prepare("INSERT INTO posts VALUES ('canal', 1, ?, 'Galaxy A36 128GB\nR$ 999')").run(em);
+  const r = await html("/atualizar");
+  assert.match(r, /1\. <b>galaxy a36<\/b>, até R\$ 1\.100,00\n<b>Última oferta no seu preço<\/b>\n<b>R\$ 999,00<\/b> - há 2 horas/);
+  assert.match(r, /2\. <b>vivobook s14<\/b>, de R\$ 2\.200,00 a R\$ 3\.600,00\nNão vi esse produto/);
+  assert.equal(banco.prepare("SELECT count(*) AS n FROM precos").get()!.n, 1);
+  // É a mesma resposta do /buscar, e as buscas continuam iguais.
+  const resultado = (s: string) => s.match(/<b>Última oferta[\s\S]*?acabado\.<\/i>/)![0];
+  assert.equal(resultado(await html("/buscar galaxy a36 1100")), resultado(r));
+  assert.equal(banco.prepare("SELECT count(*) AS n FROM buscas").get()!.n, 2);
 });

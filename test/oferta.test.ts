@@ -134,3 +134,46 @@ test("não confunde nome e descrição com acessório", () => {
   assert.equal(le("controle ps5", "Controle PS5 DualSense\nR$ 313"), 31300);
   assert.equal(le("caixa de som", "Caixa de Som Gamer para PC e Notebook\nR$ 36"), 3600);
 });
+
+// Formato do qualnotebook: modelo numa linha, especificações nas seguintes, preço no fim.
+const ficha = (modelo: string, cpu: string, memoria: string) =>
+  `🔖 CUPOM R$ 400 OFF 🔖\n==========\n💻 ${modelo}\n==========\n${cpu} | Graphics 80 EUs\n${memoria} | Windows 11 Home\nTela LED 15,3″ pol. | WUXGA IPS\nde R$ 4199\n✅ Por R$ 3.399 à vista c/ CUPOM`;
+const noPreco = (termo: string, texto: string) => lerOferta(texto, { termo, maximo: 360000 })?.preco ?? null;
+
+test("palavra com - vale para as especificações fora do título", () => {
+  const aspire = "aspire go 15 -i3 -core3 -n355 -100u";
+  const post = (cpu: string) => ficha("Acer Aspire Go 15 AG15-51P-52BH", cpu, "RAM 8 GB | SSD 512 GB");
+  assert.equal(noPreco(aspire, post("Core 5-120U (Série 1)")), 339900);
+  assert.equal(noPreco(aspire, post("Core i3-1315U (13ª ger.)")), null);
+  assert.equal(noPreco(aspire, post("Core 3-100U (Série 1)")), null);
+  assert.equal(noPreco("vivobook 14 -128gb", ficha("ASUS VivoBook 14 X1404", "Core i5-1334U", "RAM 8 GB | SSD 128 GB")), null);
+  // Formato do achadosdotb: o processador só aparece depois do preço.
+  const depois = (linha: string) => `💻 Notebook Acer Aspire Go 15 com 37% de desconto\nDe R$ 4.299,00\nR$ 3.149,91\n👉 Aproveite a oferta: https://exemplo.com\n✨ Tela IPS\n${linha}`;
+  assert.equal(noPreco(aspire, depois("✨ Processador Core i3 de 12ª geração com bom desempenho")), null);
+  assert.equal(noPreco(aspire, depois("✨ Processador Core i5 de 13ª geração, melhor que o Core i3")), 314991);
+});
+
+test("especificação de outro produto da lista não exclui a oferta", () => {
+  const lista = "Aspire Go 15 Core i5\nR$ 2.999\nIdeaPad Core i3 SSD 256GB\nR$ 2.499";
+  assert.equal(noPreco("aspire go 15 -i3", lista), 299900);
+  // Fora das especificações, palavra comum não exclui: "pro" aqui não é modelo.
+  assert.equal(noPreco("iphone 15 -pro", "iPhone 15 128GB\nSSD pro seu PC no próximo post\nR$ 3.499"), 349900);
+});
+
+test("memória pedida pode estar nas especificações", () => {
+  const book = "galaxy book4 16gb";
+  const post = (memoria: string) => ficha("Samsung Galaxy Book4 NP750XGK", "Core 5-120U", memoria);
+  assert.equal(noPreco(book, post("RAM 16 GB | SSD 512 GB")), 339900);
+  assert.equal(noPreco(book, post("RAM 8 GB | SSD 512 GB")), null);
+  assert.equal(noPreco(book, post("RAM 8 GB (expansível até 16 GB)")), null);
+  const depois = (linha: string) => `💻 Samsung Galaxy Book4 Core 5\nR$ 3.533,83\n${linha}`;
+  assert.equal(noPreco(book, depois("✨ 16 GB de RAM DDR5 para multitarefa")), 353383);
+  assert.equal(noPreco(book, depois("✖️ Apenas 8GB de RAM (expansível até 16GB)")), null);
+});
+
+test("letras e número do modelo podem vir separados", () => {
+  assert.equal(noPreco("vivobook s14", ficha("ASUS VivoBook S 14 S5408QA", "Snapdragon X", "RAM 8 GB")), 339900);
+  assert.equal(noPreco("notebook -ryzen3", "Notebook Lenovo Ryzen 3 8GB\nR$ 1.999"), null);
+  // "a 36" costuma ser a preposição, não o modelo.
+  assert.equal(noPreco("galaxy a36", "Galaxy de 12 a 36 meses\nR$ 999"), null);
+});

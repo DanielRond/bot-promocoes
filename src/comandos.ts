@@ -1,7 +1,7 @@
 import { AVISO_EXEMPLO } from "./avisos.ts";
 import { adicionarCanal, listarCanais, removerCanal } from "./canais.ts";
 import { descreverFaixa, separarDoisNumeros, separarFaixa, type Faixa } from "./dinheiro.ts";
-import { buscarNoHistorico, resumir } from "./historico.ts";
+import { buscarNoHistorico, resumir, type Encontrada } from "./historico.ts";
 import { botaoMudarPreco, botaoPrecoNormal, botaoUsar, MUDAR_ALGUM } from "./botoes.ts";
 import { confiavel, consultarPrecos, guardarPrecos, sugerirPreco, type Preco } from "./precos.ts";
 import { consultarResumo } from "./resumo.ts";
@@ -16,7 +16,7 @@ export type Comando =
   | { tipo: "precos" | "remover" | "adicionarcanal" | "removercanal"; alvo: string }
   | { tipo: "perguntar"; passo: Passo; termo?: string; erro?: string }
   | { tipo: "exemplo" }
-  | { tipo: "listar" | "canais" | "status" | "resumo" | "cancelar" | "ajuda" };
+  | { tipo: "listar" | "atualizar" | "canais" | "status" | "resumo" | "cancelar" | "ajuda" };
 
 const MAX_BUSCAS = 20;
 
@@ -39,6 +39,7 @@ Toque em /mudarpreco, ou mande tudo de uma vez, com o número ou o nome:
 
 <b>Outros comandos</b>
 /listar - produtos acompanhados
+/atualizar - refaz a busca de todos os produtos
 /precos 1 - menor preço e faixa de promoção (número ou nome)
 /resumo - menores preços da semana
 /remover 1 - para de acompanhar (número ou nome)
@@ -104,6 +105,9 @@ export function interpretar(texto: string): Comando {
     case "/resumo":
     case "/cancelar":
       return { tipo: comando.slice(1) as "listar" | "canais" | "status" | "resumo" | "cancelar" };
+    case "/atualizar":
+    case "/refresh":
+      return { tipo: "atualizar" };
     case "/exemplo":
       return { tipo: "exemplo" };
     default:
@@ -156,8 +160,38 @@ async function listar(db: D1Database): Promise<string> {
   return `<b>Produtos acompanhados</b>\n\n${itens.join("\n")}`;
 }
 
-/** Executa a mensagem do dono e devolve a resposta. */
-export async function executar(texto: string, db: D1Database): Promise<Mensagem> {
+const paraGuardar = (termo: string, ofertas: Encontrada[]): Preco[] =>
+  ofertas.filter(confiavel).map((o) => ({ termo, canal: o.canal, post: o.id, em: o.em, preco: o.preco }));
+
+/** O Telegram recusa mais de 4096 caracteres. As tags não contam, então sobra folga. */
+const MAX_MENSAGEM = 4000;
+
+/** Junta os blocos em tão poucas mensagens quanto couber, sem cortar um produto no meio. */
+export function dividir(blocos: string[]): Mensagem[] {
+  const mensagens: Mensagem[] = [];
+  for (const bloco of blocos) {
+    const ultima = mensagens.at(-1);
+    if (ultima && ultima.html.length + 2 + bloco.length <= MAX_MENSAGEM) ultima.html += `\n\n${bloco}`;
+    else mensagens.push({ html: bloco });
+  }
+  return mensagens;
+}
+
+/** O mesmo que repetir o /buscar de cada produto da lista. */
+async function atualizar(db: D1Database): Promise<Mensagem[]> {
+  const { results: buscas } = await db
+    .prepare("SELECT id, termo, minimo, maximo FROM buscas ORDER BY id")
+    .all<{ id: number; termo: string } & Faixa>();
+  if (!buscas.length) return [{ html: `Nenhum produto na lista.\n${EXEMPLO_BUSCAR}` }];
+  const ofertas = await buscarNoHistorico(buscas, db);
+  const precos = buscas.flatMap((b, i) => paraGuardar(b.termo, ofertas[i]!));
+  if (precos.length) await guardarPrecos(precos, db).run();
+  const agora = Math.floor(Date.now() / 1000);
+  return dividir(buscas.map((b, i) => `${b.id}. <b>${escapar(b.termo)}</b>, ${descreverFaixa(b)}\n${resumir(ofertas[i]!, b, agora)}`));
+}
+
+/** Executa a mensagem do dono e devolve a resposta, que pode não caber em uma só. */
+export async function executar(texto: string, db: D1Database): Promise<Mensagem | Mensagem[]> {
   const agora = Math.floor(Date.now() / 1000);
   const conversa = await db
     .prepare("DELETE FROM conversa RETURNING passo, termo, em")
@@ -200,7 +234,7 @@ async function responder(
   c: Exclude<Comando, { tipo: "exemplo" } | { tipo: "perguntar" } | { tipo: "mudarpreco" }>,
   db: D1Database,
   haviaConversa: boolean,
-): Promise<string | Mensagem> {
+): Promise<string | Mensagem | Mensagem[]> {
   switch (c.tipo) {
     case "ajuda":
       return AJUDA;
@@ -210,6 +244,8 @@ async function responder(
       const html = await listar(db);
       return html.startsWith("Nenhum") ? html : { html, botoes: [[{ text: "Mudar preço", callback_data: MUDAR_ALGUM }]] };
     }
+    case "atualizar":
+      return atualizar(db);
     case "canais":
       return listarCanais(db);
     case "status":
@@ -234,8 +270,8 @@ async function responder(
       if (!meta.changes) return `O limite é de ${MAX_BUSCAS} produtos. Remova algum com /remover.`;
       const confirmacao = `Acompanhando <b>${escapar(c.termo)}</b> <b>${descreverFaixa(c)}</b>.\nAviso assim que aparecer um post novo.`;
       try {
-        const ofertas = await buscarNoHistorico(c, db);
-        const precos = ofertas.filter(confiavel).map((o) => ({ termo: c.termo, canal: o.canal, post: o.id, em: o.em, preco: o.preco }));
+        const ofertas = (await buscarNoHistorico([c], db))[0]!;
+        const precos = paraGuardar(c.termo, ofertas);
         if (precos.length) await guardarPrecos(precos, db).run();
         const html = `${confirmacao}\n\n${resumir(ofertas, c, Math.floor(Date.now() / 1000))}`;
         const { results } = await db

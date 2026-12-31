@@ -46,6 +46,10 @@ atualizadas sozinhas na leitura seguinte (`src/webhook.ts`).
   Notebook" e a manchete "CABE NOTEBOOK" seguida de "Mochila" são descartados. Em
   6.406 posts, "notebook" foi de 65 para 47 resultados, sem perder nenhum notebook
 - Palavra com `-` na busca exclui o post: `iphone 15 -pro`.
+- O título precisa ter o modelo. Capacidade (`16gb`) e exclusões de configuração
+  (`-i3`, `-128gb`) valem também nas linhas de especificação. Depois do preço, só
+  nos destaques `✨`/`✖️` do `achadosdotb`: outra linha pode ser de outro produto.
+- Modelo separado também vale: `s14` acha "S 14" e `-core3` exclui "Core 3".
 - Quem busca um acessório ou um usado não sofre esses descartes.
 - "Samsung" e "Galaxy" se equivalem na busca.
 
@@ -92,6 +96,8 @@ Conferidos em 25/12/2026 na documentação de
   devolve uns 22 posts por canal
 - `posts`: posts com preço dos últimos 7 dias (uns 900 por dia). O `/buscar`
   consulta só esta tabela: abrir os canais na hora passaria do limite de CPU
+  O `/atualizar` repete isso para todos os produtos, com um teto de 200 posts
+  dividido entre eles: com 7 produtos, gasta uns 7 ms; com 20 genéricos, 15 a 25
 - `avisos`: termo, preço e data. O mesmo produto e preço só é avisado de novo
   após 24 h, mesmo que venha de outro canal
 

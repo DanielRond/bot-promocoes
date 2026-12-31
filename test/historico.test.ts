@@ -31,6 +31,7 @@ test("condições do banco aceitam acento, marca e espaço em GB", () => {
     valores: ["%p_l___l_%", "%_36%"],
   });
   assert.deepEqual(condicoes("128gb").valores, ["%128%gb%"]);
+  assert.deepEqual(condicoes("s14"), { sql: "(texto LIKE ? OR texto LIKE ?)", valores: ["%s14%", "%s 14%"] });
 });
 
 test("tempo e detecção de preço", () => {

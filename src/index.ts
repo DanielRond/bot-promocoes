@@ -138,7 +138,7 @@ export default {
         }),
         confirmarToque(token, toque.id),
       ]);
-      await enviar(token, dono, resposta);
+      for (const parte of [resposta].flat()) await enviar(token, dono, parte);
       return new Response("ok");
     }
     if (!m?.text || !m.from || m.chat.type !== "private") return new Response("ok");
@@ -148,14 +148,14 @@ export default {
     }
     const dono = env.DONO_ID ?? (await lerDono(env.DB));
     if (String(m.from.id) === dono) {
-      let resposta: Mensagem;
+      let resposta: Mensagem | Mensagem[];
       try {
         resposta = await executar(m.text, env.DB);
       } catch (e) {
         console.error(e);
         resposta = { html: "Algo deu errado. Tente de novo daqui a pouco." };
       }
-      await enviar(token, dono, resposta);
+      for (const parte of [resposta].flat()) await enviar(token, dono, parte);
     }
     return new Response("ok");
   },

@@ -78,7 +78,9 @@ mensagem puder ser lida de dois jeitos, ele pergunta qual você quis dizer.
 | `/buscar galaxy a36 1100` | Acompanha um produto até um preço; repetir muda o preço |
 | `/buscar galaxy a36 900 a 1100` | O mesmo, com preço mínimo e máximo |
 | `/buscar iphone 15 -pro 3500` | O mesmo, ignorando posts com "pro" no título |
+| `/buscar aspire go 15 16gb -i3 3500` | Memória e processador valem também nas especificações do post |
 | `/listar` | Mostra os produtos acompanhados |
+| `/atualizar` | Refaz a busca de todos os produtos nos posts dos últimos 7 dias |
 | `/mudarpreco 1 900 a 1100` | Muda o preço de um produto, pelo número ou nome |
 | `/precos 1` | Menor preço e faixa de promoção de um produto |
 | `/resumo` | Menores preços da semana; chega sozinho aos domingos, e dá para desligar |

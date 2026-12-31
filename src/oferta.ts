@@ -4,7 +4,10 @@
 import { naFaixa, type Faixa } from "./dinheiro.ts";
 
 export interface Busca extends Faixa {
-  /** Palavras que o título precisa ter. Com "-" na frente, que não pode ter. */
+  /**
+   * Palavras que o título precisa ter. Com "-" na frente, que não pode ter.
+   * Memória ("16gb") e o que descreve a configuração ("-i3") também valem nas especificações.
+   */
   termo: string;
 }
 
@@ -41,6 +44,16 @@ const NAO_NOVO = /\b(?:usad[oa]|seminov[oa]|recondicionad[oa]|vitrine|refurbishe
 const ENCERRADA = /\bencerrad[oa]\b/;
 const RESTRITO = /\bmeli\s*\+|\bexclusiv[oa]\b.*\b(?:prime|clientes?|assinantes?|app)\b|primeira compra|\bcupom (?:visa|master(?:card)?|elo)\b/;
 
+// Canais como o qualnotebook põem no título só o modelo, e a configuração em outras linhas.
+const LINHA_DE_ESPECIFICACAO = /\b(?:processador|core|ryzen|celeron|pentium|snapdragon|ram|ssd|memoria|armazenamento)\b/;
+/** Depois do preço, só valem os destaques do achadosdotb: outra linha pode ser de outro produto. */
+const DESTAQUE = /^\s*[✨✖]/u;
+const CAPACIDADE = /^\d+(?:gb|tb)$/;
+/** Palavras que descrevem a configuração. As outras, como "pro", só excluem pelo título. */
+const DE_CONFIGURACAO = /\d|^(?:celeron|pentium|snapdragon|intel|amd|linux)$/;
+// "expansível até 16GB", "melhor que o Core i3": não é o que o produto tem.
+const NAO_E_DO_PRODUTO = /(?:\bate|\bpara|\bque(?: o)?|(?:superior|frente|comparado) ao?|\bvs\.?)\s+(?:intel\s+)?(?:core\s+)?$/;
+
 /** Abaixo desta fração do máximo, o preço provavelmente é erro de digitação ou acessório. */
 const FRACAO_SUSPEITA = 0.4;
 
@@ -54,10 +67,28 @@ export const normalizar = (s: string) =>
 /** Muitos posts dizem só "Samsung A36": para a busca, "galaxy" e "samsung" se equivalem. */
 const unificarMarca = (s: string) => s.replace(/\b(?:samsung[ \t]+galaxy|samsung)\b/g, "galaxy");
 
+/**
+ * "s14" também aparece como "s 14", e "core3" como "core 3". Null se não há o que
+ * separar: com a, e, o ou x sozinhos, "12 a 36" e "10 x 3" virariam modelos.
+ */
+export function separado(palavra: string): string | null {
+  const m = palavra.match(/^([a-z]{2,}|[^\W\d_aeox])(\d+[a-z]*)$/);
+  return m && `${m[1]} ${m[2]}`;
+}
+
+/** Formas de escrever a mesma palavra. */
+type Palavra = string[];
+
 interface Termo {
   termo: string;
-  palavras: string[];
-  proibidas: string[];
+  palavras: Palavra[];
+  /** Parte de `palavras` que pode estar só nas especificações. */
+  capacidades: Palavra[];
+  /** O resto de `palavras`, que precisa estar no título. */
+  modelo: Palavra[];
+  proibidas: Palavra[];
+  /** Parte de `proibidas` que também vale nas especificações. */
+  configuracoes: Palavra[];
 }
 
 interface PostPreparado {
@@ -80,10 +111,18 @@ function prepararTermo(original: string): Termo {
   if (!t) {
     const termo = unificarMarca(normalizar(original));
     const partes = termo.split(/\s+/).filter(Boolean);
+    const formas = (p: string): Palavra => [p, separado(p)].filter((f) => f !== null);
+    const palavras = partes.filter((p) => !p.startsWith("-")).map(formas);
+    const proibidas = partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => formas(p.slice(1)));
+    const modelo = palavras.filter(([p]) => !CAPACIDADE.test(p!));
     t = {
       termo,
-      palavras: partes.filter((p) => !p.startsWith("-")),
-      proibidas: partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => p.slice(1)),
+      palavras,
+      // Quem busca só "16gb" quer isso no título.
+      capacidades: modelo.length ? palavras.filter((p) => !modelo.includes(p)) : [],
+      modelo: modelo.length ? modelo : palavras,
+      proibidas,
+      configuracoes: proibidas.filter(([p]) => DE_CONFIGURACAO.test(p!)),
     };
     if (termos.size > 100) termos.clear();
     termos.set(original, t);
@@ -99,20 +138,49 @@ function prepararPost(texto: string): PostPreparado {
   return (ultimo = { texto, normalizado, unificado, linhas, titulos: unificado.split("\n") });
 }
 
-/** Posições da primeira e da última palavra (em geral, o modelo), se todas estiverem na linha. */
-function acharTermo(linha: string, palavras: string[]): { inicio: number; fim: number } | null {
-  let inicio = Infinity;
-  let fim = -1;
-  for (const p of palavras) {
+/** Posição da palavra inteira na linha, em qualquer das formas, ou -1. */
+function acharPalavra(linha: string, formas: Palavra): number {
+  for (const p of formas) {
     let i = linha.indexOf(p);
     while (i !== -1 && (/[a-z0-9]/.test(linha[i - 1] ?? "") || /[a-z0-9]/.test(linha[i + p.length] ?? ""))) {
       i = linha.indexOf(p, i + 1);
     }
+    if (i !== -1) return i;
+  }
+  return -1;
+}
+
+/** Posições da primeira e da última palavra (em geral, o modelo), se todas estiverem na linha. */
+function acharTermo(linha: string, palavras: Palavra[]): { inicio: number; fim: number } | null {
+  let inicio = Infinity;
+  let fim = -1;
+  for (const p of palavras) {
+    const i = acharPalavra(linha, p);
     if (i === -1) return null;
     inicio = Math.min(inicio, i);
     fim = Math.max(fim, i);
   }
   return { inicio, fim };
+}
+
+/** Linhas que descrevem o produto do título `i`, cujo preço termina antes da linha `fim`. */
+function especificacoes({ linhas, titulos }: PostPreparado, i: number, fim: number): string[] {
+  const achadas = [];
+  for (let k = i + 1; k < linhas.length; k++) {
+    if (k >= fim && !DESTAQUE.test(linhas[k]!)) {
+      if (precosDaLinha(linhas[k]!).length) break; // Começou outro produto.
+      continue;
+    }
+    if (LINHA_DE_ESPECIFICACAO.test(titulos[k]!)) achadas.push(titulos[k]!);
+  }
+  return achadas;
+}
+
+function temEspecificacao(specs: string[], palavra: Palavra): boolean {
+  return specs.some((linha) => {
+    const i = acharPalavra(linha, palavra);
+    return i !== -1 && !NAO_E_DO_PRODUTO.test(linha.slice(0, i));
+  });
 }
 
 function precosDaLinha(linha: string): { valor: number; aPartir: boolean }[] {
@@ -140,18 +208,19 @@ export function acharOferta(texto: string, busca: Busca): Oferta | null {
 
 /** Oferta do produto a qualquer preço. A faixa só serve para julgar se o preço é suspeito. */
 export function lerOferta(texto: string, busca: Busca): Oferta | null {
-  const { termo, palavras, proibidas } = prepararTermo(busca.termo);
+  const { termo, palavras, capacidades, modelo, proibidas, configuracoes } = prepararTermo(busca.termo);
   const post = prepararPost(texto);
   // Descarta cedo a grande maioria dos posts, que nem cita o produto.
-  if (!palavras.every((p) => post.unificado.includes(p))) return null;
+  if (!palavras.every((formas) => formas.some((p) => post.unificado.includes(p)))) return null;
   if (ENCERRADA.test(post.normalizado)) return null;
   const { linhas, titulos } = post;
 
   for (let i = 0; i < linhas.length; i++) {
     const titulo = titulos[i]!;
-    const pos = acharTermo(titulo, palavras);
+    const pos = acharTermo(titulo, modelo);
     if (!pos || COMPARACAO.test(titulo.slice(0, pos.fim))) continue;
-    if (proibidas.some((p) => acharTermo(titulo, [p]))) return null;
+    const faltam = capacidades.filter((p) => acharPalavra(titulo, p) === -1);
+    if (!faltam.length && proibidas.some((p) => acharPalavra(titulo, p) !== -1)) return null;
 
     // O preço é o da linha do produto ou o do primeiro grupo de linhas seguintes.
     let fim = i;
@@ -162,6 +231,12 @@ export function lerOferta(texto: string, busca: Busca): Oferta | null {
         if (!daLinha.length && precos.length) break;
         precos.push(...daLinha);
       }
+    }
+    if (faltam.length || configuracoes.length) {
+      const specs = especificacoes(post, i, fim);
+      if (faltam.some((p) => !temEspecificacao(specs, p))) continue;
+      if (proibidas.some((p) => acharPalavra(titulo, p) !== -1)) return null;
+      if (configuracoes.some((p) => temEspecificacao(specs, p))) return null;
     }
     if (!precos.length) return null; // Citado só depois do preço: é outro produto.
 
