@@ -177,3 +177,19 @@ test("letras e número do modelo podem vir separados", () => {
   // "a 36" costuma ser a preposição, não o modelo.
   assert.equal(noPreco("galaxy a36", "Galaxy de 12 a 36 meses\nR$ 999"), null);
 });
+
+test("número colado à palavra e linha do produto sem o nome completo", () => {
+  const slim = "ideapad slim 3 -i3 -ryzen3";
+  assert.equal(noPreco(slim, "⚫️ Notebook Lenovo Slim3 R7 8GB 256GB Ssd 15.3 Fhd Linux - 83MMS00200\nPor: R$3.599 no Pix"), 359900);
+  assert.equal(noPreco(slim, "💻 Notebook Lenovo Slim 3 Ryzen 7 15.3\" 512GB\nR$ 3.299,00"), 329900);
+  assert.equal(noPreco("ideapad slim 3 16gb", "Notebook Lenovo Slim3 R7 8GB\nR$ 3.599"), null);
+  assert.equal(noPreco("ideapad slim 3i", "Notebook Lenovo Slim3 R7 8GB\nR$ 3.599"), null);
+  assert.equal(noPreco("ideapad slim 3", "Notebook Lenovo Yoga Slim 7\nR$ 3.599"), null);
+  assert.equal(noPreco("ideapad slim 3", "Copo Térmico Stanley Slim 3 em 1\nR$ 127"), null);
+  assert.equal(noPreco("iphone 15 -pro", "iPhone15 128GB\nR$ 3.499"), 349900);
+
+  const bq = "🔥 Notebook Asus Vivobook Bq301 Core 5 Série 3 8GB 256GB Linux\n💵 R$ 3.016,00 no PIX";
+  assert.equal(noPreco("vivobook 15 -16gb -i3", bq), 301600);
+  assert.equal(noPreco("vivobook bq301", bq), 301600);
+  for (const t of ["vivobook 14", "vivobook go 15", "vivobook 15 16gb"]) assert.equal(noPreco(t, bq), null, t);
+});

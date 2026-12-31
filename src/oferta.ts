@@ -79,6 +79,19 @@ export function separado(palavra: string): string | null {
 /** Formas de escrever a mesma palavra. */
 type Palavra = string[];
 
+/**
+ * Posts que cortam parte do nome do produto. `like` acha esses posts no banco
+ * quando a busca pede `palavra`, que neles não está escrita.
+ */
+export const NOMES_CORTADOS = [
+  // "Lenovo Slim3 R7" é o IdeaPad Slim 3. O Yoga Slim sempre traz "Yoga".
+  { corte: /\blenovo[ \t]+(?=slim[ \t]*[135])/g, inteiro: "lenovo ideapad ", palavra: "ideapad", like: "%lenovo slim%" },
+  // "Vivobook Bq301": os códigos BQ são os de tela de 15,6" (conferido em 6 canais em 31/12/2026).
+  { corte: /\bvivobook[ \t]+(?=bq\d{3})/g, inteiro: "vivobook 15 ", palavra: "15", like: "%vivobook bq%" },
+];
+
+const completarNomes = (s: string) => NOMES_CORTADOS.reduce((t, n) => t.replace(n.corte, n.inteiro), s);
+
 interface Termo {
   termo: string;
   palavras: Palavra[];
@@ -94,7 +107,7 @@ interface Termo {
 interface PostPreparado {
   texto: string;
   normalizado: string;
-  /** Normalizado e com "samsung" trocado por "galaxy". */
+  /** Normalizado, com "samsung" trocado por "galaxy" e os nomes cortados completos. */
   unificado: string;
   linhas: string[];
   /** Linhas de `unificado`, nas mesmas posições de `linhas`. */
@@ -112,7 +125,10 @@ function prepararTermo(original: string): Termo {
     const termo = unificarMarca(normalizar(original));
     const partes = termo.split(/\s+/).filter(Boolean);
     const formas = (p: string): Palavra => [p, separado(p)].filter((f) => f !== null);
-    const palavras = partes.filter((p) => !p.startsWith("-")).map(formas);
+    const pedidas = partes.filter((p) => !p.startsWith("-"));
+    // "slim 3" também aparece como "slim3": a forma colada vale pelas duas palavras.
+    const colada = (a = "", b = "") => (/^[a-z]{2,}$/.test(a) && /^\d+[a-z]*$/.test(b) && !CAPACIDADE.test(b) ? [a + b] : []);
+    const palavras = pedidas.map((p, i) => [...formas(p), ...colada(p, pedidas[i + 1]), ...colada(pedidas[i - 1], p)]);
     const proibidas = partes.filter((p) => p.length > 1 && p.startsWith("-")).map((p) => formas(p.slice(1)));
     const modelo = palavras.filter(([p]) => !CAPACIDADE.test(p!));
     t = {
@@ -134,7 +150,7 @@ function prepararPost(texto: string): PostPreparado {
   if (ultimo?.texto === texto) return ultimo;
   const linhas = texto.split("\n").filter((l) => l.trim());
   const normalizado = normalizar(linhas.join("\n"));
-  const unificado = unificarMarca(normalizado);
+  const unificado = completarNomes(unificarMarca(normalizado));
   return (ultimo = { texto, normalizado, unificado, linhas, titulos: unificado.split("\n") });
 }
 

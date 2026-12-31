@@ -49,7 +49,10 @@ atualizadas sozinhas na leitura seguinte (`src/webhook.ts`).
 - O título precisa ter o modelo. Capacidade (`16gb`) e exclusões de configuração
   (`-i3`, `-128gb`) valem também nas linhas de especificação. Depois do preço, só
   nos destaques `✨`/`✖️` do `achadosdotb`: outra linha pode ser de outro produto.
-- Modelo separado também vale: `s14` acha "S 14" e `-core3` exclui "Core 3".
+- Modelo separado ou colado também vale: `s14` acha "S 14", `slim 3` acha "Slim3"
+  e `-core3` exclui "Core 3".
+- Nomes cortados que os canais usam são completados em `NOMES_CORTADOS`
+  (`src/oferta.ts`): "Lenovo Slim3" é IdeaPad e "Vivobook Bq301" é o de 15".
 - Quem busca um acessório ou um usado não sofre esses descartes.
 - "Samsung" e "Galaxy" se equivalem na busca.
 

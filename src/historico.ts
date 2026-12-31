@@ -1,5 +1,5 @@
 import { formatarPreco, naFaixa, type Faixa } from "./dinheiro.ts";
-import { lerOferta, normalizar, separado, type Busca, type Oferta } from "./oferta.ts";
+import { lerOferta, NOMES_CORTADOS, normalizar, separado, type Busca, type Oferta } from "./oferta.ts";
 import type { Post } from "./pagina.ts";
 import { confiavel } from "./precos.ts";
 import { linkDoPost } from "./telegram.ts";
@@ -47,10 +47,9 @@ export function condicoes(termo: string): { sql: string; valores: string[] } {
       // O D1 recusa padrões com mais de 50 bytes.
       const padrao = (f: string) => `%${f.slice(0, 30).replace(/^(\d+)(gb|tb)$/, "$1%$2").replace(/[aeiouc]|[^\x20-\x7e]/g, "_")}%`;
       const outra = separado(p);
-      valores.push(padrao(p));
-      if (!outra) return "texto LIKE ?";
-      valores.push(padrao(outra));
-      return "(texto LIKE ? OR texto LIKE ?)";
+      const padroes = [padrao(p), ...(outra ? [padrao(outra)] : []), ...NOMES_CORTADOS.filter((n) => n.palavra === p).map((n) => n.like)];
+      valores.push(...padroes);
+      return padroes.length === 1 ? "texto LIKE ?" : `(${padroes.map(() => "texto LIKE ?").join(" OR ")})`;
     });
   return { sql: partes.join(" AND "), valores };
 }
